@@ -18,6 +18,16 @@ project(
   LANGUAGES C CXX
 )
 
+if(CMAKE_GENERATOR MATCHES "^Visual Studio" AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+  # Schedule compilation across projects with a shared MSBuild worker limit.
+  foreach(_stf_property IN ITEMS UseMultiToolTask EnforceProcessCountAcrossBuilds)
+    if(NOT CMAKE_VS_GLOBALS MATCHES "(^|;)${_stf_property}=")
+      list(APPEND CMAKE_VS_GLOBALS "${_stf_property}=true")
+    endif()
+  endforeach()
+  unset(_stf_property)
+endif()
+
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 include(GNUInstallDirs)

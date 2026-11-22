@@ -192,7 +192,11 @@ try {
         Invoke-Step -Name "Build" -Command @("cmake", "--build", "--preset", $selectedBuildPreset)
     }
     else {
-        Invoke-Step -Name "Build" -Command @("cmake", "--build", $resolvedBuildDir, "--config", "Release", "--target", "ALL_BUILD")
+        $buildCommand = @("cmake", "--build", $resolvedBuildDir, "--config", "Release", "--target", "ALL_BUILD")
+        if ([string]::IsNullOrEmpty($env:CMAKE_BUILD_PARALLEL_LEVEL)) {
+            $buildCommand += "--parallel"
+        }
+        Invoke-Step -Name "Build" -Command $buildCommand
     }
 
     $installCommand = @("cmake", "--install", $resolvedBuildDir, "--config", "Release")

@@ -253,7 +253,13 @@
       ]
     },
     {
+      "name": "windows-msvc-build",
+      "hidden": true,
+      "jobs": 0
+    },
+    {
       "name": "vs2022-release-all",
+      "inherits": "windows-msvc-build",
       "displayName": "Build ALL_BUILD (Release)",
       "configurePreset": "vs2022-vcpkg-wx-hdf5",
       "configuration": "Release",
@@ -263,6 +269,7 @@
     },
     {
       "name": "vs2022-release-stimfit",
+      "inherits": "windows-msvc-build",
       "displayName": "Build stimfit (Release)",
       "configurePreset": "vs2022-vcpkg-wx-hdf5",
       "configuration": "Release",
@@ -272,6 +279,7 @@
     },
     {
       "name": "vs2022-release-stimfit-biosig-patched",
+      "inherits": "windows-msvc-build",
       "displayName": "Build stimfit (Release, patched biosig)",
       "configurePreset": "vs2022-vcpkg-wx-hdf5-biosig-patched",
       "configuration": "Release",
@@ -281,6 +289,7 @@
     },
     {
       "name": "vs2022-release-stimfit-python314-biosig-patched",
+      "inherits": "windows-msvc-build",
       "displayName": "Build stimfit (Release, Python 3.14, patched biosig)",
       "configurePreset": "vs2022-vcpkg-wx-hdf5-python314-biosig-patched",
       "configuration": "Release",
@@ -290,6 +299,7 @@
     },
     {
       "name": "vs2022-release-all-biosig-patched",
+      "inherits": "windows-msvc-build",
       "displayName": "Build ALL_BUILD (Release, patched biosig)",
       "configurePreset": "vs2022-vcpkg-wx-hdf5-biosig-patched",
       "configuration": "Release",
@@ -299,6 +309,7 @@
     },
     {
       "name": "vs2022-release-all-python314-biosig-patched",
+      "inherits": "windows-msvc-build",
       "displayName": "Build ALL_BUILD (Release, Python 3.14, patched biosig)",
       "configurePreset": "vs2022-vcpkg-wx-hdf5-python314-biosig-patched",
       "configuration": "Release",
@@ -308,6 +319,7 @@
     },
     {
       "name": "vs2022-python314-wxpython432-release",
+      "inherits": "windows-msvc-build",
       "displayName": "Build ALL_BUILD (Release, wxPython 4.3.2)",
       "configurePreset": "vs2022-python314-wxpython432",
       "configuration": "Release",
@@ -317,6 +329,7 @@
     },
     {
       "name": "ci-windows-msvc-smoke-release",
+      "inherits": "windows-msvc-build",
       "displayName": "CI smoke target build (Release)",
       "configurePreset": "ci-windows-msvc-smoke",
       "configuration": "Release",

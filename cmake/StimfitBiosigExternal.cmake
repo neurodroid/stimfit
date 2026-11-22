@@ -111,6 +111,14 @@ function(stf_configure_windows_patched_biosig)
 
   string(REPLACE ";" "|" _stf_biosig_prefix_path "${CMAKE_PREFIX_PATH}")
 
+  set(_stf_biosig_cmake_args "-DCMAKE_PREFIX_PATH:STRING=${_stf_biosig_prefix_path}")
+  if(CMAKE_GENERATOR MATCHES "^Visual Studio" AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    set(_stf_biosig_vs_globals "${CMAKE_VS_GLOBALS}")
+    list(FILTER _stf_biosig_vs_globals INCLUDE REGEX "^(UseMultiToolTask|EnforceProcessCountAcrossBuilds|CL_MPCount|MultiProcMaxCount)=")
+    string(REPLACE ";" "|" _stf_biosig_vs_globals "${_stf_biosig_vs_globals}")
+    list(APPEND _stf_biosig_cmake_args "-DCMAKE_VS_GLOBALS:STRING=${_stf_biosig_vs_globals}")
+  endif()
+
   set(_stf_biosig_library_dir "${_stf_biosig_build_dir}/$<CONFIG>")
   set(_stf_biosig_import_library "${_stf_biosig_library_dir}/biosig2.lib")
   set(_stf_biosig_runtime_library "${_stf_biosig_library_dir}/biosig2.dll")
@@ -139,7 +147,7 @@ function(stf_configure_windows_patched_biosig)
     CMAKE_GENERATOR "${CMAKE_GENERATOR}"
     CMAKE_GENERATOR_PLATFORM "${_stf_biosig_platform}"
     LIST_SEPARATOR "|"
-    CMAKE_ARGS "-DCMAKE_PREFIX_PATH:STRING=${_stf_biosig_prefix_path}"
+    CMAKE_ARGS ${_stf_biosig_cmake_args}
     BUILD_COMMAND
       "${CMAKE_COMMAND}" --build "${_stf_biosig_build_dir}" --config $<CONFIG> --target ${STF_BIOSIG_PATCHED_TARGETS}
     BUILD_BYPRODUCTS

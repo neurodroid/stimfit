@@ -194,6 +194,21 @@ cmake --preset vs2022-vcpkg-wx-hdf5-python314-biosig-patched
 cmake --build --preset vs2022-release-all-python314-biosig-patched
 ```
 
+The Windows build presets and PowerShell helper enable parallel MSBuild project
+builds. MSBuild's MultiToolTask scheduler also compiles C and C++ files in
+parallel, including in the CMake-managed patched BioSig build. Use CMake 3.26
+or newer for both levels of parallelism when using CMake's parallel build mode.
+
+For a lower worker limit, set both environment variables before running the helper
+or a build preset. `CMAKE_BUILD_PARALLEL_LEVEL` controls MSBuild project workers,
+and `CL_MPCount` controls compiler workers across projects.
+
+```powershell
+$env:CMAKE_BUILD_PARALLEL_LEVEL = '4'
+$env:CL_MPCount = '4'
+./build_windows_msvc.ps1
+```
+
 The default build includes the embedded Python shell with wxPython 4.3.2 and
 wxWidgets 3.3.4. The helper prepares missing wxPython dependencies automatically.
 Explicit no-Python build:
