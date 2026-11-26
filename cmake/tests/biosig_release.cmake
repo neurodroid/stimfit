@@ -39,8 +39,11 @@ if(NOT _source_commit STREQUAL "")
     "stf_validate_biosig_source(\"${_repo_root}/src/biosig\" _commit)\n")
   execute_process(COMMAND "${CMAKE_COMMAND}" -P "${_fixture}/reject-revision.cmake"
     RESULT_VARIABLE _result OUTPUT_VARIABLE _output ERROR_VARIABLE _error)
-  if(_result EQUAL 0 OR NOT _error MATCHES "Biosig submodule mismatch: expected revision")
-    message(FATAL_ERROR "An incorrect Biosig revision was not rejected: ${_output}${_error}")
+  if(_result EQUAL 0
+     OR NOT _error MATCHES "Biosig submodule mismatch"
+     OR NOT _error MATCHES "git submodule sync -- src/biosig"
+     OR NOT _error MATCHES "git submodule update --init --recursive --checkout -- src/biosig")
+    message(FATAL_ERROR "Expected a Biosig revision error with recovery commands.\n${_output}${_error}")
   endif()
 endif()
 message(STATUS "Biosig revision and release metadata checks passed")
