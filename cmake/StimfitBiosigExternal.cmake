@@ -111,7 +111,10 @@ function(stf_configure_windows_patched_biosig)
 
   string(REPLACE ";" "|" _stf_biosig_prefix_path "${CMAKE_PREFIX_PATH}")
 
-  set(_stf_biosig_cmake_args "-DCMAKE_PREFIX_PATH:STRING=${_stf_biosig_prefix_path}")
+  set(_stf_biosig_cmake_args
+    "-DCMAKE_PREFIX_PATH:STRING=${_stf_biosig_prefix_path}"
+    "-DSTF_BIOSIG_MSVC_SUPPORT_DIR:PATH=${CMAKE_SOURCE_DIR}/cmake/biosig-msvc"
+  )
   if(CMAKE_GENERATOR MATCHES "^Visual Studio" AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     set(_stf_biosig_vs_globals "${CMAKE_VS_GLOBALS}")
     list(FILTER _stf_biosig_vs_globals INCLUDE REGEX "^(UseMultiToolTask|EnforceProcessCountAcrossBuilds|CL_MPCount|MultiProcMaxCount)=")

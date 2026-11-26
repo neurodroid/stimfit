@@ -89,6 +89,7 @@ _run_checked(
 	-G "${STF_BIOSIG_GENERATOR}"
 	-A "${STF_BIOSIG_ARCH}"
 	"-DCMAKE_PREFIX_PATH:PATH=${CMAKE_PREFIX_PATH}"
+	"-DSTF_BIOSIG_MSVC_SUPPORT_DIR:PATH=${CMAKE_CURRENT_LIST_DIR}/biosig-msvc"
 )
 
 set(_build_targets)

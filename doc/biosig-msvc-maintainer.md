@@ -4,10 +4,10 @@ This repository keeps MSVC compatibility for biosig as a downstream patch queue.
 Upstream biosig does not accept MSVC support, so patches are applied only to a
 throwaway working copy outside the submodule tree.
 
-Submodule builds are pinned to tested upstream master revision **fb331df5**
-(`fb331df54d0a425e7f7fa67263537ff0852d263d`, BioSig 4.0.1),
+Submodule builds are pinned to tested upstream master revision **939cb82d**
+(`939cb82d0ba041d79388d15f97c9d7da3018bbf4`, BioSig 4.0.3),
 through `cmake/StimfitBiosigVersion.cmake` and the recorded `src/biosig` commit.
-The expected release metadata is 4.0.1 and is independent of the library
+The expected release metadata is 4.0.3 and is independent of the library
 API/ABI version. Validation requires the exact Git commit and supersedes obsolete
 revision/tag cache entries automatically. The Windows vcpkg manifest includes
 libiconv for channel-label decoding.
@@ -16,8 +16,7 @@ The MSVC build requires **Visual Studio 2022 17.9 or newer** (`cl.exe`
 19.39.33428 or newer). The patch enables `/std:clatest` for C sources so that
 upstream `typeof` declarations and allocation casts can remain unchanged.
 These options are set per source because the Visual Studio generator cannot
-represent separate target-wide flags for mixed C/C++ targets. The corresponding
-C++ allocation casts use `decltype`.
+represent separate target-wide flags for mixed C/C++ targets.
 
 Use the top-level `build_windows_msvc.ps1` for the standard Windows build;
 it includes the embedded Python shell by default. The lower-level helper below
@@ -27,10 +26,16 @@ BioSig code generation on every platform; on macOS install it through MacPorts.
 ## Files involved
 
 - Patch queue: `cmake/patches/biosig-msvc/*.patch`
+- MSVC support files: `cmake/biosig-msvc/`
 - Helper script: `cmake/PrepareBiosigMSVC.cmake`
 - Stimfit preset using patched biosig:
   - Configure preset: `vs2022-vcpkg-wx-hdf5-biosig-patched`
   - Build preset: `vs2022-release-stimfit-biosig-patched`
+
+The MSVC build copies the compatibility header into the staged BioSig tree
+for use by BioSig's public headers and force-includes it while compiling the
+library. Compiler workarounds use the C/C++ guard `_MSC_VER` and the CMake guard
+`MSVC`. MXE uses GCC and the upstream BioSig build.
 
 ## One-time build flow on Windows
 
@@ -68,12 +73,12 @@ The helper script prints and writes the resolved paths to:
 When updating the pinned biosig version, refresh patches from your local biosig
 branch that contains MSVC fixes.
 
-1. Checkout/update `src/biosig` to the pinned revision (currently `fb331df54d0a425e7f7fa67263537ff0852d263d`).
+1. Checkout/update `src/biosig` to the pinned revision (currently `939cb82d0ba041d79388d15f97c9d7da3018bbf4`).
 2. Rebase/update your biosig patch branch against that commit.
 3. Export patch queue into this repository:
 
 ```powershell
-git -C src/biosig format-patch fb331df54d0a425e7f7fa67263537ff0852d263d..feature/msvc2022-libbiosig -o cmake/patches/biosig-msvc
+git -C src/biosig format-patch --no-signature --base=939cb82d0ba041d79388d15f97c9d7da3018bbf4 939cb82d0ba041d79388d15f97c9d7da3018bbf4..feature/msvc2022-libbiosig -o ../../cmake/patches/biosig-msvc
 ```
 
 4. Re-run helper script to verify patches still apply and build:

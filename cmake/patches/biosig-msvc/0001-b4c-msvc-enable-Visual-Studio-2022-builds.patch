@@ -1,276 +1,140 @@
-From e92f3c050ffbcb14a4b44b90e38914b7b80fccd3 Mon Sep 17 00:00:00 2001
+From 691ebb2470fb7938f24bcd8b796e47a73cb972ec Mon Sep 17 00:00:00 2001
 From: Christoph Schmidt-Hieber <christoph.schmidthieber@googlemail.com>
 Date: Mon, 12 Oct 2026 14:49:35 +0200
 Subject: [PATCH] [b4c][msvc] enable Visual Studio 2022 builds
 
-Rebase the downstream MSVC fixes onto upstream master fb331df5.
-Keep the Windows runtime adaptations, reader coverage and structure packing.
-Enable C23 typeof in C sources and use decltype for the C++ casts.
+Use the MSVC compatibility files in Stimfit and keep file-local portability changes in the patch.
 ---
- biosig4c++/CMakeLists.txt          | 59 ++++++++++++++++++++++-----
- biosig4c++/biosig-dev.h            | 18 +++++++++
- biosig4c++/biosig.c                | 65 ++++++++++++++++++++++++++++--
- biosig4c++/biosig2.c               |  6 +--
- biosig4c++/igor/IgorBin.h          |  8 ++++
- biosig4c++/physicalunits.c         |  6 +++
+ biosig4c++/CMakeLists.txt          |  9 +++++++++
+ biosig4c++/biosig-dev.h            |  4 ++++
+ biosig4c++/biosig.c                | 18 +++++++++++++++---
+ biosig4c++/biosig2.c               |  6 +++---
+ biosig4c++/igor/IgorBin.h          |  8 ++++++++
  biosig4c++/t210/sopen_alpha_read.c |  2 +-
  biosig4c++/t210/sopen_axg_read.c   |  2 +-
- biosig4c++/t210/sopen_heka_read.c  |  6 +++
- biosig4c++/t210/sopen_igor.c       | 19 ++++++---
- biosig4c++/t210/sopen_medilog.c    |  3 +-
- biosig4c++/t210/sopen_msvc_stubs.c | 46 +++++++++++++++++++++
- biosig4c++/t210/sopen_scp_read.c   |  5 ++-
- biosig4c++/t220/sopen_scp_write.c  |  3 ++
- biosig4c++/t230/sopen_hl7aecg.cpp  |  9 ++++-
- biosig4c++/win32/getdelim.c        |  5 +++
- biosig4c++/win32/getlogin.c        |  4 +-
- 17 files changed, 236 insertions(+), 30 deletions(-)
- create mode 100644 biosig4c++/t210/sopen_msvc_stubs.c
+ biosig4c++/t210/sopen_igor.c       | 13 +++++++------
+ biosig4c++/t210/sopen_medilog.c    |  3 ++-
+ biosig4c++/t210/sopen_scp_read.c   |  5 +++--
+ biosig4c++/t230/sopen_hl7aecg.cpp  |  2 ++
+ biosig4c++/win32/getlogin.c        |  4 ++--
+ 12 files changed, 57 insertions(+), 19 deletions(-)
 
 diff --git a/biosig4c++/CMakeLists.txt b/biosig4c++/CMakeLists.txt
-index 57dc45a4..2a0e73ab 100644
+index 4c4f65f7..95581a33 100644
 --- a/biosig4c++/CMakeLists.txt
 +++ b/biosig4c++/CMakeLists.txt
-@@ -4,12 +4,26 @@ project (libbiosig)
+@@ -11,6 +11,9 @@ set_property (DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${biosig_config
  option (USE_ZLIB "Add support for compressed files." OFF)
  option (USE_SUITESPARSE "Add support for automatic re-referencing." OFF)
-
--# Version number
--set (libbiosig_VERSION_MAJOR 1)
--set (libbiosig_VERSION_MINOR 8)
--set (libbiosig_VERSION_PATCH 4)
-+# The release version is independent of the libbiosig API/ABI version.
-+file (STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../configure.ac" _biosig_release REGEX "^AC_INIT")
-+string (REGEX MATCH "\\[([0-9]+)\\.([0-9]+)\\.([0-9]+)\\]" _biosig_release_match "${_biosig_release}")
-+set (libbiosig_VERSION_MAJOR ${CMAKE_MATCH_1})
-+set (libbiosig_VERSION_MINOR ${CMAKE_MATCH_2})
-+set (libbiosig_VERSION_PATCH ${CMAKE_MATCH_3})
-+
-+find_program (GAWK
-+  NAMES gawk awk
-+  PATHS "C:/Program Files/Git/usr/bin" "C:/msys64/usr/bin" "C:/msys32/usr/bin"
-+  REQUIRED
-+)
-
--find_program (GAWK NAMES gawk REQUIRED)
-+# Git checkouts on Windows may represent this symlink as a text file.
-+set (_extern_dir "${CMAKE_CURRENT_SOURCE_DIR}/extern")
-+if (NOT IS_DIRECTORY "${_extern_dir}")
-+  file (READ "${_extern_dir}" _extern_relpath)
-+  string (STRIP "${_extern_relpath}" _extern_relpath)
-+  set (_extern_dir "${CMAKE_CURRENT_SOURCE_DIR}/${_extern_relpath}")
-+endif ()
-
- set (generated_tables
-   "${CMAKE_CURRENT_BINARY_DIR}/eventcodes.i"
-@@ -22,9 +36,9 @@ add_custom_command (
-   OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/eventcodes.i"
-          "${CMAKE_CURRENT_BINARY_DIR}/eventcodegroups.i"
-   COMMAND "${GAWK}" -f "${CMAKE_CURRENT_SOURCE_DIR}/eventcodes.awk"
--          "${CMAKE_CURRENT_SOURCE_DIR}/extern/eventcodes.txt"
-+          "${_extern_dir}/eventcodes.txt"
-   WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
--  DEPENDS eventcodes.awk extern/eventcodes.txt
-+  DEPENDS eventcodes.awk "${_extern_dir}/eventcodes.txt"
-   VERBATIM
- )
-
-@@ -34,10 +48,10 @@ function (biosig_generate_table output script input)
-     COMMAND "${CMAKE_COMMAND}"
-       "-DGAWK=${GAWK}"
-       "-DAWK_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/${script}"
--      "-DAWK_INPUT=${CMAKE_CURRENT_SOURCE_DIR}/extern/${input}"
-+      "-DAWK_INPUT=${_extern_dir}/${input}"
-       "-DAWK_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/${output}"
-       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/RunAwk.cmake"
--    DEPENDS ${script} extern/${input} cmake/RunAwk.cmake
-+    DEPENDS ${script} "${_extern_dir}/${input}" cmake/RunAwk.cmake
-     VERBATIM
-   )
- endfunction ()
-@@ -97,6 +111,26 @@ if (WIN32)
-   )
- endif ()
-
+ 
 +if (MSVC)
-+  # Keep the existing MSVC reader coverage; these readers still need porting.
-+  list (REMOVE_ITEM sources
-+    t210/sopen_acqbiopac.c t210/sopen_biosigdump_read.c
-+    t210/sopen_fiff.c t210/sopen_hdf5.c t210/sopen_matio.c
-+    t210/sopen_nicolet.c t210/sopen_rhd2000_read.c t210/sopen_sqlite.c
-+  )
-+  list (APPEND sources t210/sopen_msvc_stubs.c)
++  include ("${STF_BIOSIG_MSVC_SUPPORT_DIR}/Configure.cmake")
 +endif ()
-+
-+if (CMAKE_C_COMPILER_ID STREQUAL "MSVC")
-+  if (CMAKE_C_COMPILER_VERSION VERSION_LESS "19.39.33428")
-+    message (FATAL_ERROR "BioSig requires Visual Studio 2022 17.9 (MSVC 19.39.33428) or newer")
-+  endif ()
-+  # Visual Studio needs per-source options for mixed C/C++ targets.
-+  set (_biosig_c_sources ${sources} biosig2.c)
-+  list (FILTER _biosig_c_sources INCLUDE REGEX "[.]c$")
-+  set_property (SOURCE ${_biosig_c_sources} APPEND PROPERTY COMPILE_OPTIONS /std:clatest)
-+endif ()
-+
- if (APPLE)
-   list (APPEND sources
+ find_program (GAWK NAMES gawk awk REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+ execute_process (
+   COMMAND "${GAWK}" [=[BEGIN { exit (strtonum("0x10") != 16) }]=]
+@@ -114,6 +117,8 @@ if (WIN32)
      win32/getdelim.c
-@@ -145,6 +179,10 @@ if (APPLE)
-      )
+     win32/getlogin.c
+   )
++  set (CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
++  link_libraries (ws2_32)
  endif ()
-
-+if (WIN32)
-+  set_target_properties (biosigshared biosig2shared PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+ 
+ if (APPLE)
+@@ -122,6 +127,10 @@ if (APPLE)
+   )
+ endif ()
+ 
++if (MSVC)
++  stf_biosig_configure_msvc_sources (sources)
 +endif ()
 +
- find_package (Iconv REQUIRED)
-
- if (USE_ZLIB)
-@@ -164,6 +202,9 @@ foreach (target biosigstatic biosigshared biosig2static biosig2shared)
-   )
-   target_compile_definitions (${target} PRIVATE WITHOUT_NETWORK)
-   target_link_libraries (${target} PRIVATE Iconv::Iconv)
-+  if (WIN32)
-+    target_link_libraries (${target} PRIVATE ws2_32)
-+  endif ()
-
-   if (USE_ZLIB)
-     target_compile_definitions (${target} PUBLIC HAVE_ZLIB)
+ # Cannot have same name for static and shared library, 
+ # so we'll correct that later on
+ add_library (biosigstatic STATIC
 diff --git a/biosig4c++/biosig-dev.h b/biosig4c++/biosig-dev.h
-index e498a135..ce917444 100644
+index e498a135..45c06aef 100644
 --- a/biosig4c++/biosig-dev.h
 +++ b/biosig4c++/biosig-dev.h
-@@ -40,6 +40,18 @@
- extern "C" {
- #endif
-
-+#if defined(_WIN32) && !defined(__WIN32__)
-+	#define __WIN32__ 1
+@@ -26,6 +26,10 @@
+ #ifndef __BIOSIG_INTERNAL_H__
+ #define __BIOSIG_INTERNAL_H__
+ 
++#ifdef _MSC_VER
++#include "biosig_msvc_compat.h"
 +#endif
 +
-+#if defined(_MSC_VER) && (_MSC_VER >= 1600)
-+	#include <BaseTsd.h>
-+	#ifndef _SSIZE_T_DEFINED
-+		typedef SSIZE_T ssize_t;
-+		#define _SSIZE_T_DEFINED
-+	#endif
-+#endif
-+
- #ifdef NDEBUG
- #define VERBOSE_LEVEL 0 	// turn off debugging information, but its only used without NDEBUG
- #else
-@@ -135,6 +147,12 @@ char *getlogin (void);
-
- #include "gdftime.h"
-
-+#ifndef __GNUC__
-+	#ifndef __attribute__
-+		#define __attribute__(x)
-+	#endif
-+#endif
-+
- /*
-  * pack structures to fulfil following requirements:
-  * (1) Matlab v7.3+ requires 8 byte alignment
+ #include <stdarg.h>
+ #include <stdio.h>
+ #include <string.h>
 diff --git a/biosig4c++/biosig.c b/biosig4c++/biosig.c
-index 5074ee85..52f7993c 100644
+index 2d7380ef..dce67a28 100644
 --- a/biosig4c++/biosig.c
 +++ b/biosig4c++/biosig.c
-@@ -83,10 +83,32 @@ int __cdecl stat(const char *_Filename,struct stat *_Stat);
- #  include <curl/curl.h>
- #endif
-
-+#ifndef __GNUC__
-+#ifndef __attribute__
-+#define __attribute__(x)
-+#endif
-+#endif
-+
-+#ifdef _WIN32
-+#include <stdlib.h>
-+#include <malloc.h>
-+#define strcasecmp _stricmp
-+#define strncasecmp _strnicmp
-+#define timezone _timezone
-+#define __builtin_bswap16 _byteswap_ushort
-+#define __builtin_bswap32 _byteswap_ulong
-+#define __builtin_bswap64 _byteswap_uint64
-+#define _builtin_bswap64 _byteswap_uint64
-+#define strtok_r strtok_s
-+#define alloca _alloca
-+#endif
-+
+@@ -86,7 +86,9 @@ int __cdecl stat(const char *_Filename,struct stat *_Stat);
  int VERBOSE_LEVEL __attribute__ ((visibility ("default") )) = 0;	// this variable is always available, but only used without NDEBUG
-
+ 
  #include "biosig.h"
 +#ifndef WITHOUT_NETWORK
  #include "biosig-network.h"
 +#endif
-
-
+ 
+ 
  #ifdef _WIN32
-@@ -629,6 +651,24 @@ ssize_t iftell(HDRTYPE* hdr) {
+@@ -629,6 +631,7 @@ ssize_t iftell(HDRTYPE* hdr) {
  }
-
+ 
  int ifsetpos(HDRTYPE* hdr, size_t *pos) {
-+#ifdef _WIN32
-+#ifdef ZLIB_H
-+	if (hdr->FILE.COMPRESSION) {
-+		gzseek(hdr->FILE.gzFID,*pos,SEEK_SET);
-+		size_t pos1 = *pos;
-+		*pos = gztell(hdr->FILE.gzFID);
-+		return(*pos - pos1);
-+	}
-+	else
-+#endif
-+	{
-+		int c = _fseeki64(hdr->FILE.FID, (__int64)(*pos), SEEK_SET);
-+		if (c == 0) {
-+			*pos = (size_t)_ftelli64(hdr->FILE.FID);
-+		}
-+		return c;
-+	}
-+#else
++#ifndef _MSC_VER
  #if __gnu_linux__
  	// gnu linux on sparc needs this
  	fpos_t p;
-@@ -661,9 +701,27 @@ int ifsetpos(HDRTYPE* hdr, size_t *pos) {
+@@ -639,6 +642,7 @@ int ifsetpos(HDRTYPE* hdr, size_t *pos) {
+ 	fpos_t p;
+ 	p.__pos = *pos;
  #endif
- 	return(c);
- 	}
 +#endif
- }
-
- int ifgetpos(HDRTYPE* hdr, size_t *pos) {
-+#ifdef _WIN32
-+#ifdef ZLIB_H
-+	if (hdr->FILE.COMPRESSION) {
-+		z_off_t p = gztell(hdr->FILE.gzFID);
-+		if (p<0) return(-1);
-+		*pos = (size_t)p;
-+		return(0);
-+	}
-+	else
-+#endif
-+	{
-+		__int64 p = _ftelli64(hdr->FILE.FID);
-+		if (p < 0) return(-1);
-+		*pos = (size_t)p;
-+		return(0);
-+	}
-+#else
+ 
  #ifdef ZLIB_H
  	if (hdr->FILE.COMPRESSION) {
- 		z_off_t p = gztell(hdr->FILE.gzFID);
-@@ -687,6 +745,7 @@ int ifgetpos(HDRTYPE* hdr, size_t *pos) {
+@@ -650,6 +654,9 @@ int ifsetpos(HDRTYPE* hdr, size_t *pos) {
+ 	else
+ #endif
+ 	{
++#ifdef _MSC_VER
++	return stf_biosig_msvc_setpos(hdr->FILE.FID, pos);
++#else
+ 	int c= fsetpos(hdr->FILE.FID,&p);
+ #if __gnu_linux__
+ 	// gnu linux on sparc needs this
+@@ -660,6 +667,7 @@ int ifsetpos(HDRTYPE* hdr, size_t *pos) {
+ 	*pos = p.__pos;
+ #endif
+ 	return(c);
++#endif
+ 	}
+ }
+ 
+@@ -675,6 +683,9 @@ int ifgetpos(HDRTYPE* hdr, size_t *pos) {
+ 	} else
+ #endif
+ 	{
++#ifdef _MSC_VER
++		return stf_biosig_msvc_getpos(hdr->FILE.FID, pos);
++#else
+ 		fpos_t p;
+ 		int c = fgetpos(hdr->FILE.FID, &p);
+ #if __gnu_linux__
+@@ -686,6 +697,7 @@ int ifgetpos(HDRTYPE* hdr, size_t *pos) {
+ 		*pos = p.__pos;	// ugly hack but working
  #endif
  		return(c);
- 	}
 +#endif
+ 	}
  }
-
- int ifeof(HDRTYPE* hdr) {
-@@ -7789,7 +7848,7 @@ if (VERBOSE_LEVEL > 7) fprintf(stdout,"biosig/%s (line %d): #%d label <%s>\n", _
+ 
+@@ -7789,7 +7801,7 @@ if (VERBOSE_LEVEL > 7) fprintf(stdout,"biosig/%s (line %d): #%d label <%s>\n", _
  		}
  		if (fid != NULL) {
  			size_t N_EVENTS = 0;
@@ -279,9 +143,9 @@ index 5074ee85..52f7993c 100644
  			char buf[sz+1];
  			hdr->EVENT.SampleRate = hdr->SampleRate;
  			while (!feof(fid)) {
-@@ -12816,8 +12875,8 @@ void collapse_rawdata(HDRTYPE *hdr, void *buf, size_t count) {
+@@ -12822,8 +12834,8 @@ void collapse_rawdata(HDRTYPE *hdr, void *buf, size_t count) {
  	}
-
+ 
  	for (k4 = 0; k4 < count; k4++) {
 -		void *src  = buf + k4*hdr->AS.bpb;
 -		void *dest = buf + k4*bpb;
@@ -302,7 +166,7 @@ index 3357c7e3..03b3ba85 100644
 +	    hdr->VERSION = INFINITY; // use latest version
  	return 0;
  }
-
+ 
 @@ -1321,7 +1321,7 @@ HDRTYPE* biosig_unserialize(void *mem, size_t len, size_t start, size_t length,
  	// get data block
  	biosig_set_flag(hdr, flags);
@@ -314,12 +178,12 @@ index 3357c7e3..03b3ba85 100644
  		hdr->data.block = NULL;
 @@ -1331,7 +1331,7 @@ HDRTYPE* biosig_unserialize(void *mem, size_t len, size_t start, size_t length,
  	fprintf(stdout,"%s (line %i) %s:\n",__FILE__,__LINE__,__func__);
-
+ 
  	// read eventtable
 -	hdr->AS.rawEventData = (hdr->NRec != -1) ? mem + hdr->HeadLen + hdr->NRec*hdr->AS.bpb : NULL;
 +	hdr->AS.rawEventData = (hdr->NRec != -1) ? (uint8_t*)mem + hdr->HeadLen + hdr->NRec*hdr->AS.bpb : NULL;
  	rawEVT2hdrEVT(hdr, len - hdr->HeadLen - hdr->NRec*hdr->AS.bpb);
-
+ 
  	// in case of success, memory is managed by its own pointer *mem
 diff --git a/biosig4c++/igor/IgorBin.h b/biosig4c++/igor/IgorBin.h
 index 35bb94a3..1e3894c6 100644
@@ -347,23 +211,6 @@ index 35bb94a3..1e3894c6 100644
  #elif GENERATINGPOWERPC
  	#pragma options align=reset
  #endif
-diff --git a/biosig4c++/physicalunits.c b/biosig4c++/physicalunits.c
-index 98b5d57e..24a53156 100644
---- a/biosig4c++/physicalunits.c
-+++ b/biosig4c++/physicalunits.c
-@@ -26,6 +26,12 @@
- #include <string.h>
- #include "physicalunits.h"
-
-+#ifndef __GNUC__
-+	#ifndef __attribute__
-+		#define __attribute__(x)
-+	#endif
-+#endif
-+
- #ifdef HAVE_PTHREAD
- // This is optional, because so far there are no multi-threaded applications for libbiosig.
- #include <pthread.h>
 diff --git a/biosig4c++/t210/sopen_alpha_read.c b/biosig4c++/t210/sopen_alpha_read.c
 index 0e9bcf52..39f002f9 100644
 --- a/biosig4c++/t210/sopen_alpha_read.c
@@ -375,7 +222,7 @@ index 0e9bcf52..39f002f9 100644
 -		const size_t bufsiz = 4096; 
 +		enum { bufsiz = 4096 };
  		char buf[bufsiz]; 
-
+ 
  		// alpha.alp  cal_res digin  digvidtc  eog  marker  measure  mkdef  montage  rawdata  rawhead  report.txt  r_info  sleep
 diff --git a/biosig4c++/t210/sopen_axg_read.c b/biosig4c++/t210/sopen_axg_read.c
 index 34c84a67..963717b8 100644
@@ -390,28 +237,11 @@ index 34c84a67..963717b8 100644
  				for (; i>0 ; i-- ) {
  					*outbuf= *inbuf;
  					inbuf += 2;
-diff --git a/biosig4c++/t210/sopen_heka_read.c b/biosig4c++/t210/sopen_heka_read.c
-index 8275a7c0..b107bc6d 100644
---- a/biosig4c++/t210/sopen_heka_read.c
-+++ b/biosig4c++/t210/sopen_heka_read.c
-@@ -26,6 +26,12 @@
- #include <string.h>
- #include <math.h>
- #ifdef _WIN32
-+#include <stdlib.h>
-+#define __builtin_bswap16 _byteswap_ushort
-+#define __builtin_bswap32 _byteswap_ulong
-+#define __builtin_bswap64 _byteswap_uint64
-+#endif
-+#ifdef _WIN32
- // Can't include sys/stat.h or sopen is declared twice.
- #include <sys/types.h>
- struct stat {
 diff --git a/biosig4c++/t210/sopen_igor.c b/biosig4c++/t210/sopen_igor.c
-index 9e381b9a..3d41097d 100644
+index 9e381b9a..31ac1dd2 100644
 --- a/biosig4c++/t210/sopen_igor.c
 +++ b/biosig4c++/t210/sopen_igor.c
-@@ -29,9 +29,16 @@
+@@ -29,6 +29,7 @@
  #include <stddef.h>
  */
  #include <ctype.h>
@@ -419,16 +249,7 @@ index 9e381b9a..3d41097d 100644
  #include <math.h>      // define macro isnan()
  #include <stdlib.h>
  #include <string.h>
-+#ifdef _MSC_VER
-+#include <stdlib.h>
-+#define __builtin_bswap16 _byteswap_ushort
-+#define __builtin_bswap32 _byteswap_ulong
-+#define __builtin_bswap64 _byteswap_uint64
-+#endif
- #include "../biosig-dev.h"
- #include "../igor/IgorBin.h"
-
-@@ -393,7 +400,7 @@ void sopen_ibw_read (HDRTYPE* hdr) {
+@@ -393,7 +394,7 @@ void sopen_ibw_read (HDRTYPE* hdr) {
  		case 3:
  			{
  				WaveHeader2* w2;
@@ -437,16 +258,16 @@ index 9e381b9a..3d41097d 100644
  				type = w2->type;
  				strncpy(hdr->CHANNEL[0].Label, w2->bname, MAX_LENGTH_LABEL);
  				hdr->CHANNEL[0].PhysDimCode = PhysDimCode(w2->dataUnits);
-@@ -424,7 +431,7 @@ void sopen_ibw_read (HDRTYPE* hdr) {
+@@ -424,7 +425,7 @@ void sopen_ibw_read (HDRTYPE* hdr) {
  		case 5:
  			{
  				WaveHeader5* w5;
 -				w5 = (WaveHeader5*)(buffer+binHeaderSize);
 +				w5 = (WaveHeader5*)((uint8_t*)buffer+binHeaderSize);
  				type = w5->type;
-
+ 
  				int k;
-@@ -529,14 +536,14 @@ void sopen_ibw_read (HDRTYPE* hdr) {
+@@ -529,14 +530,14 @@ void sopen_ibw_read (HDRTYPE* hdr) {
  		case NT_FP32:
  			gdftyp = 16;
  			hdr->AS.bpb = 4;		// float
@@ -470,12 +291,12 @@ index bd1f8f6d..bfd66ba6 100644
 --- a/biosig4c++/t210/sopen_medilog.c
 +++ b/biosig4c++/t210/sopen_medilog.c
 @@ -21,6 +21,7 @@
-
+ 
  #include <stdlib.h>
  #include <string.h>
 +#include <math.h>
  #include "../biosig-dev.h"
-
+ 
  #if defined(_WIN32)
 @@ -229,7 +230,7 @@ void sopen_medilog_read(HDRTYPE* hdr) {
  			CHANNEL_TYPE *hc = hdr->CHANNEL + ch;
@@ -486,70 +307,18 @@ index bd1f8f6d..bfd66ba6 100644
  			hc->Cal = 1.0;
  			hc->Off = 0;
  			hc->DigMax  = +100000;
-diff --git a/biosig4c++/t210/sopen_msvc_stubs.c b/biosig4c++/t210/sopen_msvc_stubs.c
-new file mode 100644
-index 00000000..e6756708
---- /dev/null
-+++ b/biosig4c++/t210/sopen_msvc_stubs.c
-@@ -0,0 +1,46 @@
-+#include "../biosig.h"
-+
-+static int biosig_unsupported(HDRTYPE *hdr, const char *feature) {
-+    biosigERROR(hdr, B4C_FORMAT_UNSUPPORTED, feature);
-+    return -1;
-+}
-+
-+void sopen_acqbiopac_read(HDRTYPE *hdr) {
-+    biosigERROR(hdr, B4C_FORMAT_UNSUPPORTED, "SOPEN(ACQ): unsupported in this MSVC build");
-+}
-+
-+void sopen_biosigdump_read(HDRTYPE *hdr) {
-+    biosigERROR(hdr, B4C_FORMAT_UNSUPPORTED, "SOPEN(BIOSIGDUMP): unsupported in this MSVC build");
-+}
-+
-+int sopen_fiff_read(HDRTYPE *hdr) {
-+    return biosig_unsupported(hdr, "SOPEN(FIFF): unsupported in this MSVC build");
-+}
-+
-+int sopen_nicoletE_read(HDRTYPE *hdr) {
-+    return biosig_unsupported(hdr, "SOPEN(NICOLET): unsupported in this MSVC build");
-+}
-+
-+int sopen_rhd2000_read(HDRTYPE *hdr) {
-+    return biosig_unsupported(hdr, "SOPEN(RHD2000): unsupported in this MSVC build");
-+}
-+
-+int sopen_rhs2000_read(HDRTYPE *hdr) {
-+    return biosig_unsupported(hdr, "SOPEN(RHS2000): unsupported in this MSVC build");
-+}
-+
-+int sopen_intan_clp_read(HDRTYPE *hdr) {
-+    return biosig_unsupported(hdr, "SOPEN(INTAN CLP): unsupported in this MSVC build");
-+}
-+
-+int sopen_hdf5(HDRTYPE *hdr) {
-+    return biosig_unsupported(hdr, "SOPEN(HDF5): unsupported in this MSVC build");
-+}
-+
-+int sopen_matlab(HDRTYPE *hdr) {
-+    return biosig_unsupported(hdr, "SOPEN(MATLAB): unsupported in this MSVC build");
-+}
-+
-+int sopen_sqlite(HDRTYPE *hdr) {
-+    return biosig_unsupported(hdr, "SOPEN(SQLITE): unsupported in this MSVC build");
-+}
 diff --git a/biosig4c++/t210/sopen_scp_read.c b/biosig4c++/t210/sopen_scp_read.c
 index e377fd68..e90c1c7f 100644
 --- a/biosig4c++/t210/sopen_scp_read.c
 +++ b/biosig4c++/t210/sopen_scp_read.c
 @@ -43,7 +43,7 @@
  #define min(a,b)        (((a) < (b)) ? (a) : (b))
-
+ 
  #include "structures.h"
 -static const uint8_t _NUM_SECTION = 20;	   //consider first 19 sections of SCP
 +enum { _NUM_SECTION = 20 };	   //consider first 19 sections of SCP
  static bool add_filter = true;             // additional filtering gives better shape, but use with care
-
+ 
  #ifdef __cplusplus
 @@ -149,6 +149,7 @@ typedef struct en1064_t {
  		} Tag14, Tag15;
@@ -564,7 +333,7 @@ index e377fd68..e90c1c7f 100644
  		return(exitcode);
  	}
 +	uint8_t LanguageSupportCode = (*(struct aecg*)(hdr->aECG)).Section1.Tag14.LANG_SUPP_CODE;
-
+ 
  #if  defined(_ICONV_H) || defined (_LIBICONV_H) || defined(_ICONV_H_)
  /*
 @@ -371,7 +373,6 @@ int decode_scp_text(HDRTYPE *hdr, size_t inbytesleft, char *input, size_t outbyt
@@ -575,71 +344,27 @@ index e377fd68..e90c1c7f 100644
  	iconv_t cd;
  	if ((LanguageSupportCode & 0x01) == 0)
  		cd = iconv_open ("UTF-8", "ASCII");
-diff --git a/biosig4c++/t220/sopen_scp_write.c b/biosig4c++/t220/sopen_scp_write.c
-index 5e79de20..d226fd00 100644
---- a/biosig4c++/t220/sopen_scp_write.c
-+++ b/biosig4c++/t220/sopen_scp_write.c
-@@ -19,6 +19,9 @@
- #include <stdio.h>
- #include <stdlib.h>
- #include <string.h>
-+#ifdef _WIN32
-+#define timezone _timezone
-+#endif
- #include "../biosig-dev.h"
-
- #define min(a,b)        (((a) < (b)) ? (a) : (b))
 diff --git a/biosig4c++/t230/sopen_hl7aecg.cpp b/biosig4c++/t230/sopen_hl7aecg.cpp
-index 95122da1..1501fcd0 100644
+index 267187e8..1074f921 100644
 --- a/biosig4c++/t230/sopen_hl7aecg.cpp
 +++ b/biosig4c++/t230/sopen_hl7aecg.cpp
-@@ -20,7 +20,12 @@
-
+@@ -20,7 +20,9 @@
+ 
  #include <stdio.h>	// system includes
  #include <stdlib.h>	// for strtod(3)
-+#ifdef _WIN32
-+#define strcasecmp _stricmp
-+#define strncasecmp _strnicmp
-+#else
++#ifndef _MSC_VER
  #include <strings.h>
 +#endif
-
+ 
  #include "../biosig.h"
  #if defined(WITH_LIBTINYXML)
-@@ -771,8 +776,8 @@ EXTERN_C int sopen_HL7aECG_read(HDRTYPE* hdr) {
-
-                                 if ((N+3) > N_Event) {
-                                 	N_Event = max(16,2*(N+2));
--                                	hdr->EVENT.TYP = (typeof(hdr->EVENT.TYP)) realloc(hdr->EVENT.TYP,N_Event*sizeof(*hdr->EVENT.TYP));
--                                	hdr->EVENT.POS = (typeof(hdr->EVENT.POS)) realloc(hdr->EVENT.POS,N_Event*sizeof(*hdr->EVENT.POS));
-+					hdr->EVENT.TYP = (decltype(hdr->EVENT.TYP)) realloc(hdr->EVENT.TYP,N_Event*sizeof(*hdr->EVENT.TYP));
-+					hdr->EVENT.POS = (decltype(hdr->EVENT.POS)) realloc(hdr->EVENT.POS,N_Event*sizeof(*hdr->EVENT.POS));
-                                 }
-
-         		        TiXmlHandle Boundary = Annotation.FirstChild("support").FirstChild("supportingROI").FirstChild("component").FirstChild("boundary").FirstChild("value");
-diff --git a/biosig4c++/win32/getdelim.c b/biosig4c++/win32/getdelim.c
-index 7006719f..510c2a01 100644
---- a/biosig4c++/win32/getdelim.c
-+++ b/biosig4c++/win32/getdelim.c
-@@ -30,6 +30,11 @@
- #include <stdlib.h>
- #include <errno.h>
-
-+#if defined(_MSC_VER)
-+# include <BaseTsd.h>
-+typedef SSIZE_T ssize_t;
-+#endif
-+
- #ifndef SSIZE_MAX
- # define SSIZE_MAX ((ssize_t) (SIZE_MAX / 2))
- #endif
 diff --git a/biosig4c++/win32/getlogin.c b/biosig4c++/win32/getlogin.c
 index cc8fee40..3a1a8864 100644
 --- a/biosig4c++/win32/getlogin.c
 +++ b/biosig4c++/win32/getlogin.c
 @@ -20,14 +20,14 @@
  // #include <config.h>
-
+ 
  /* Specification.  */
 -#include <unistd.h>
 -
@@ -652,7 +377,7 @@ index cc8fee40..3a1a8864 100644
 +#else
 +# include <unistd.h>
  #endif
-
+ 
  char *
 
-base-commit: fb331df54d0a425e7f7fa67263537ff0852d263d
+base-commit: 939cb82d0ba041d79388d15f97c9d7da3018bbf4
