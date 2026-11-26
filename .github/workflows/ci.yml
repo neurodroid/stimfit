@@ -58,6 +58,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 75
     env:
+      VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-ci-release
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg
       VCPKG_INSTALLED_DIR: ${{ github.workspace }}/vcpkg_installed
       VCPKG_BINARY_CACHE_DIR: ${{ github.workspace }}/vcpkg-binary-cache
@@ -76,26 +77,69 @@ jobs:
           vcpkgDirectory: ${{ env.VCPKG_ROOT }}
           vcpkgJsonGlob: vcpkg.json
 
-      - name: Restore vcpkg cache
+      - name: Identify vcpkg cache inputs
+        id: vcpkg-cache-inputs
+        shell: pwsh
+        env:
+          VCPKG_INPUTS_HASH: ${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/triplets/**', 'cmake/ports/**') }}
+        run: |
+          $revision = git -C $env:VCPKG_ROOT rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or !$vs) { throw 'Visual Studio 2022 C++ toolset not found' }
+          $toolset = (Get-Content -Raw -LiteralPath (Join-Path $vs 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt')).Trim()
+
+          $binaryPrefix = "windows-vcpkg-binaries-v1-$env:VCPKG_DEFAULT_HOST_TRIPLET-"
+          $inputsPrefix = "$binaryPrefix$revision-$env:VCPKG_INPUTS_HASH-"
+          "binary-prefix=$binaryPrefix" >> $env:GITHUB_OUTPUT
+          "inputs-prefix=$inputsPrefix" >> $env:GITHUB_OUTPUT
+          "toolchain-prefix=$inputsPrefix$env:ImageVersion-$toolset-" >> $env:GITHUB_OUTPUT
+          "downloads-key=windows-vcpkg-downloads-v1-$revision-$env:VCPKG_INPUTS_HASH" >> $env:GITHUB_OUTPUT
+
+      - name: Cache vcpkg downloads
         uses: actions/cache@v6
         with:
-          path: |
-            ${{ env.VCPKG_INSTALLED_DIR }}
-            ${{ env.VCPKG_BINARY_CACHE_DIR }}
-            ${{ env.VCPKG_ROOT }}/packages
-            ${{ env.VCPKG_ROOT }}/downloads
-          key: windows-vcpkg-x64-ci-release-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/triplets/x64-windows-ci-release.cmake', 'cmake/ports/**') }}
+          path: ${{ env.VCPKG_ROOT }}/downloads
+          key: ${{ steps.vcpkg-cache-inputs.outputs.downloads-key }}
+          restore-keys: windows-vcpkg-downloads-v1-
+
+      - name: Restore vcpkg binary archives
+        id: vcpkg-binaries
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.VCPKG_BINARY_CACHE_DIR }}
+          # Cache entries are immutable. Leave a fresh key for saving ABI misses.
+          key: ${{ steps.vcpkg-cache-inputs.outputs.toolchain-prefix }}${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            windows-vcpkg-x64-ci-release-
+            ${{ steps.vcpkg-cache-inputs.outputs.toolchain-prefix }}
+            ${{ steps.vcpkg-cache-inputs.outputs.inputs-prefix }}
+            ${{ steps.vcpkg-cache-inputs.outputs.binary-prefix }}
 
       - name: Install Windows build dependencies (vcpkg)
+        id: vcpkg-install
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Path $env:VCPKG_BINARY_CACHE_DIR -Force | Out-Null
+          function Get-VcpkgArchiveInventory {
+            (Get-ChildItem -LiteralPath $env:VCPKG_BINARY_CACHE_DIR -Recurse -File -Filter '*.zip' |
+              Sort-Object FullName | ForEach-Object {
+                "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)"
+              }) -join [Environment]::NewLine
+          }
+          $before = Get-VcpkgArchiveInventory
+
           vcpkg install `
             --overlay-ports "$env:GITHUB_WORKSPACE/cmake/ports" `
             --overlay-triplets "$env:GITHUB_WORKSPACE/cmake/triplets" `
             --triplet x64-windows-ci-release `
+            --host-triplet "$env:VCPKG_DEFAULT_HOST_TRIPLET" `
             --x-install-root "$env:VCPKG_INSTALLED_DIR"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $changed = $before -cne (Get-VcpkgArchiveInventory)
+          "cache-changed=$($changed.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
       - name: Verify vcpkg dependency layout
         shell: pwsh
@@ -115,6 +159,13 @@ jobs:
           if (-not (Test-Path $hdf5Lib)) {
             throw "Missing HDF5 library at $hdf5Lib"
           }
+
+      - name: Save updated vcpkg binary archives
+        if: steps.vcpkg-install.outputs.cache-changed == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.VCPKG_BINARY_CACHE_DIR }}
+          key: ${{ steps.vcpkg-binaries.outputs.cache-primary-key }}
 
       - name: Normalize wx include layout (release-only triplet)
         shell: pwsh
@@ -138,7 +189,7 @@ jobs:
       - name: Configure CMake (Windows smoke)
         shell: pwsh
         run: |
-          cmake --preset ci-windows-msvc-smoke
+          cmake --preset ci-windows-msvc-smoke "-DVCPKG_HOST_TRIPLET=$env:VCPKG_DEFAULT_HOST_TRIPLET"
 
       - name: Build container and numeric test targets
         shell: pwsh
