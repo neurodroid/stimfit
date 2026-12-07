@@ -1,4 +1,4 @@
-stimfit (0.17.4-2) UNRELEASED; urgency=medium
+stimfit (0.17.4-2) unstable; urgency=medium
 
   * Backport the upstream ABF2 fixture and reader selection checks for
     system BioSig. Closes: #1156474.
