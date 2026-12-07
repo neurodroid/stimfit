@@ -30,8 +30,7 @@ Homepage: http://www.stimfit.org
 
 Package: stimfit
 Architecture: any
-Depends: libbiosig3,
-         python3-matplotlib,
+Depends: python3-matplotlib,
          python3-numpy,
          python3-wxgtk4.0 (>= 4.0.7),
          zlib1g,
@@ -48,8 +47,7 @@ Description: Program for viewing and analyzing electrophysiological data
 Package: python3-stfio
 Section: python
 Architecture: any
-Depends: libbiosig3,
-         zlib1g,
+Depends: zlib1g,
          ${misc:Depends},
          ${python3:Depends},
          python3-numpy,

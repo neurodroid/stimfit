@@ -1,0 +1,128 @@
+Description: Exercise the automatic ABF2 reader with the system BioSig API
+ Correct the synthetic ABF2 string-table directory for the newer parser.
+ Check the actual reader and calibrated data, including the native fallback
+ on older libraries. Gate optional import features on the loaded library.
+Origin: upstream, commits 3c7fc86c, 1210f6b3 and 0b0bb743
+Bug-Debian: https://bugs.debian.org/1156474
+Last-Update: 2026-12-07
+
+--- a/src/libstfio/biosig/biosiglib.cpp
++++ b/src/libstfio/biosig/biosiglib.cpp
+@@ -64,7 +64,7 @@
+ 
+ #if defined(WITH_BIOSIG)
+ bool stfio::check_biosig_version(int a, int b, int c) {
+-	return (BIOSIG_VERSION >= 10000*a + 100*b + c);
++    return static_cast<int>(get_biosig_version()) >= a * 0x10000 + b * 0x100 + c;
+ }
+ #endif
+ 
+--- a/src/libstfio/biosig/biosiglib.h
++++ b/src/libstfio/biosig/biosiglib.h
+@@ -40,7 +40,7 @@
+ namespace stfio {
+ 
+ #if defined(WITH_BIOSIG)
+-//! return version of libbiosig e.g. 10403 correspond to version 1.4.3
++//! Whether the loaded libbiosig provides at least the requested API version.
+ StfioDll bool check_biosig_version(int a, int b, int c);
+ #endif
+ 
+--- a/src/test/abf.cpp
++++ b/src/test/abf.cpp
+@@ -17,7 +17,8 @@
+ 
+ // Write a small ABF2 file independently of either reader. Each sweep contains
+ // eight samples per channel, with different gains, offsets, names and units.
+-std::vector<std::uint8_t> MakeABF2(int channels, bool floatingPoint) {
++std::vector<std::uint8_t> MakeABF2(int channels, bool floatingPoint,
++    bool missingStringIndices = false) {
+     std::vector<std::uint8_t> bytes(6 * 512, 0);
+     const auto integer = [&](std::size_t offset, std::uint64_t value, int size) {
+         for (int n = 0; n < size; ++n)
+@@ -78,18 +79,23 @@
+         real(offset + 40, channel == 0 ? 0.125F : 0.015625F);
+         real(offset + 44, channel == 0 ? 1.0F : -2.0F);
+         real(offset + 48, 1.0F);   // signal gain
+-        integer(offset + 74, 2 + 2 * channel, 4);
+-        integer(offset + 78, 3 + 2 * channel, 4);
++        integer(offset + 74, missingStringIndices ? 0 : 2 + 2 * channel, 4);
++        integer(offset + 78, missingStringIndices ? 0 : 3 + 2 * channel, 4);
+     }
+ 
+     const char strings[] = "Clampex\0Vm_prime\0mV\0Im_sec\0pA\0";
+-    section(9, 3, 44 + sizeof(strings) - 1, 1);
+-    integer(1536, 0x48435353, 4);   // SSCH string cache
++    constexpr int stringCount = 5;
++    constexpr int cacheHeaderBytes = 44;
++    constexpr int stringBytes = sizeof(strings) - 1;
++    // The directory describes the entire cache, including its header and padding.
++    const int bytesPerEntry = (cacheHeaderBytes + stringBytes + stringCount - 1) / stringCount;
++    section(9, 3, bytesPerEntry, stringCount);
++    integer(1536, 0x48435353, 4);  // SSCH string cache
+     integer(1536 + 4, 1, 4);
+-    integer(1536 + 8, 5, 4);
++    integer(1536 + 8, stringCount, 4);
+     integer(1536 + 12, 8, 4);
+-    integer(1536 + 16, sizeof(strings) - 1, 4);
+-    std::memcpy(bytes.data() + 1536 + 44, strings, sizeof(strings) - 1);
++    integer(1536 + 16, stringBytes, 4);
++    std::memcpy(bytes.data() + 1536 + cacheHeaderBytes, strings, stringBytes);
+ 
+     std::size_t offset = 2048;
+     for (int sweep = 0; sweep < 2; ++sweep) {
+@@ -118,7 +124,11 @@
+         const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+         path = std::filesystem::temp_directory_path()
+             / ("stimfit-abf2-" + std::to_string(unique) + ".abf");
+-        const auto bytes = MakeABF2(std::get<0>(GetParam()), std::get<1>(GetParam()));
++        WriteFixture();
++    }
++
++    void WriteFixture(bool missingStringIndices = false) {
++        const auto bytes = MakeABF2(std::get<0>(GetParam()), std::get<1>(GetParam()), missingStringIndices);
+         std::ofstream file(path, std::ios::binary);
+         file.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+         ASSERT_TRUE(file.good());
+@@ -135,7 +145,20 @@
+     const auto [channels, floatingPoint, type] = GetParam();
+     stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
+     Recording recording;
+-    ASSERT_TRUE(stfio::importFile(path.string(), type, recording, stfio::txtImportSettings(), progress));
++    auto used = stfio::fileReader::automatic;
++    ASSERT_TRUE(stfio::importFile(path.string(), type, recording, stfio::txtImportSettings(),
++        progress, stfio::fileReader::automatic, &used));
++#ifdef WITH_BIOSIG
++    // Older readers omit the channel names and units recorded in this fixture.
++    // API 3.0.4 and later can import it in full without a native fallback.
++    if (stfio::check_biosig_version(3, 0, 4)) {
++        EXPECT_EQ(used, stfio::fileReader::biosig);
++    } else if (!stfio::check_biosig_version(3, 0, 3)) {
++        EXPECT_EQ(used, stfio::fileReader::native);
++    }
++#else
++    EXPECT_EQ(used, stfio::fileReader::native);
++#endif
+     ASSERT_EQ(recording.size(), static_cast<std::size_t>(channels));
+     EXPECT_DOUBLE_EQ(recording.GetXScale(), 0.1);
+     for (int channel = 0; channel < channels; ++channel) {
+@@ -169,7 +192,19 @@
+ }
+ 
+ #ifdef WITH_BIOSIG
++TEST_P(ABF2ImportTest, BioSigAcceptsMissingStringIndices) {
++    if (!stfio::check_biosig_version(3, 0, 4))
++        GTEST_SKIP() << "Missing ABF2 string indices require BioSig API version 3.0.4";
++    ASSERT_NO_FATAL_FAILURE(WriteFixture(true));
++    stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
++    Recording recording;
++    ASSERT_EQ(stfio::importBiosigFile(path.string(), recording, progress, true), stfio::biosig);
++    EXPECT_EQ(recording.size(), static_cast<std::size_t>(std::get<0>(GetParam())));
++}
++
+ TEST_P(ABF2ImportTest, ExplicitBioSigChoiceIsHonoured) {
++    if (!stfio::check_biosig_version(3, 0, 2))
++        GTEST_SKIP() << "Forced reads before BioSig API 3.0.2 do not supply reliable ABF2 channel units";
+     stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
+     Recording expected, recording;
+     ASSERT_EQ(stfio::importBiosigFile(path.string(), expected, progress, true), stfio::biosig);

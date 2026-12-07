@@ -1,0 +1,15 @@
+Description: Deduce the pointer difference type when building with GCC 12
+Origin: upstream, commit 8f0dd5e1
+Last-Update: 2026-12-07
+
+--- a/src/libstfio/abf/axon/AxAtfFio32/fileio2.cpp
++++ b/src/libstfio/abf/axon/AxAtfFio32/fileio2.cpp
+@@ -495,7 +495,7 @@
+          *pszTerm++ = '\0';
+ 
+          // Set the count of bytes to back up in the file.
+-          ptrdiff_t nCount = (pszThisRead + dwBytesRead) - pszTerm;
++         const auto nCount = (pszThisRead + dwBytesRead) - pszTerm;
+ 
+          // adjust file position if we find a line terminator before the end of the buffer we have just read;
+          if (nCount < 0)
