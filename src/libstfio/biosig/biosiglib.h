@@ -40,7 +40,7 @@
 namespace stfio {
 
 #if defined(WITH_BIOSIG)
-//! return version of libbiosig e.g. 10403 correspond to version 1.4.3
+//! Whether the loaded libbiosig provides at least the requested API version.
 StfioDll bool check_biosig_version(int a, int b, int c);
 #endif
 

@@ -145,7 +145,20 @@ TEST_P(ABF2ImportTest, PreservesSamplesCalibrationAndMetadata) {
     const auto [channels, floatingPoint, type] = GetParam();
     stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
     Recording recording;
-    ASSERT_TRUE(stfio::importFile(path.string(), type, recording, stfio::txtImportSettings(), progress));
+    auto used = stfio::fileReader::automatic;
+    ASSERT_TRUE(stfio::importFile(path.string(), type, recording, stfio::txtImportSettings(),
+        progress, stfio::fileReader::automatic, &used));
+#ifdef WITH_BIOSIG
+    // Older readers omit the channel names and units recorded in this fixture.
+    // API 3.0.4 and later can import it in full without a native fallback.
+    if (stfio::check_biosig_version(3, 0, 4)) {
+        EXPECT_EQ(used, stfio::fileReader::biosig);
+    } else if (!stfio::check_biosig_version(3, 0, 3)) {
+        EXPECT_EQ(used, stfio::fileReader::native);
+    }
+#else
+    EXPECT_EQ(used, stfio::fileReader::native);
+#endif
     ASSERT_EQ(recording.size(), static_cast<std::size_t>(channels));
     EXPECT_DOUBLE_EQ(recording.GetXScale(), 0.1);
     for (int channel = 0; channel < channels; ++channel) {
@@ -190,6 +203,8 @@ TEST_P(ABF2ImportTest, BioSigAcceptsMissingStringIndices) {
 }
 
 TEST_P(ABF2ImportTest, ExplicitBioSigChoiceIsHonoured) {
+    if (!stfio::check_biosig_version(3, 0, 2))
+        GTEST_SKIP() << "ABF2 import requires BioSig API version 3.0.2";
     stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
     Recording expected, recording;
     ASSERT_EQ(stfio::importBiosigFile(path.string(), expected, progress, true), stfio::biosig);

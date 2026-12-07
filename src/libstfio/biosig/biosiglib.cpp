@@ -64,7 +64,7 @@ stfio::filetype stfio_file_type(HDRTYPE* hdr) {
 
 #if defined(WITH_BIOSIG)
 bool stfio::check_biosig_version(int a, int b, int c) {
-	return (BIOSIG_VERSION >= 10000*a + 100*b + c);
+    return static_cast<int>(get_biosig_version()) >= a * 0x10000 + b * 0x100 + c;
 }
 #endif
 
