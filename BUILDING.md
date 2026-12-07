@@ -14,14 +14,14 @@ All platform helpers include the embedded Python shell by default. On Windows, u
 `-WithoutPython` to opt out; on Linux and macOS, use `--without-python`.
 
 Windows and macOS use the Biosig submodule pinned to tested upstream commit
-`939cb82d0ba041d79388d15f97c9d7da3018bbf4` (BioSig 4.0.3).
+`e9f190693f1c7bd35bc7436bc3586e9603b6b1c9` (BioSig 4.0.5).
 Linux prefers system Biosig, without imposing the submodule version on installed
 libraries. Explicit Linux submodule builds use the same pin:
 `./build_linux_cmake.sh --biosig-provider SUBMODULE`.
 
 The shared revision and expected release metadata are maintained in
 `cmake/StimfitBiosigVersion.cmake` and the `src/biosig` submodule. The upstream
-release metadata is 4.0.3. The library API/ABI version is a separate value.
+release metadata is 4.0.5. The library API/ABI version is a separate value.
 
 These scripts are thin wrappers around CMake presets and cache options. They standardize the repository's preferred configure, build, install, and packaging steps so local builds follow the same structure as current CI and migration work.
 

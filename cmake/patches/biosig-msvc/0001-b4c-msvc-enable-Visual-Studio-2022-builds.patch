@@ -1,4 +1,4 @@
-From 691ebb2470fb7938f24bcd8b796e47a73cb972ec Mon Sep 17 00:00:00 2001
+From 83ffc69f81ab109658877930da70305bf90c4722 Mon Sep 17 00:00:00 2001
 From: Christoph Schmidt-Hieber <christoph.schmidthieber@googlemail.com>
 Date: Mon, 12 Oct 2026 14:49:35 +0200
 Subject: [PATCH] [b4c][msvc] enable Visual Studio 2022 builds
@@ -7,9 +7,10 @@ Use the MSVC compatibility files in Stimfit and keep file-local portability chan
 ---
  biosig4c++/CMakeLists.txt          |  9 +++++++++
  biosig4c++/biosig-dev.h            |  4 ++++
- biosig4c++/biosig.c                | 18 +++++++++++++++---
+ biosig4c++/biosig.c                | 15 +++++++++------
  biosig4c++/biosig2.c               |  6 +++---
- biosig4c++/igor/IgorBin.h          |  8 ++++++++
+ biosig4c++/igor/IgorBin.h          |  4 ++--
+ biosig4c++/physicalunits.c         |  4 ++--
  biosig4c++/t210/sopen_alpha_read.c |  2 +-
  biosig4c++/t210/sopen_axg_read.c   |  2 +-
  biosig4c++/t210/sopen_igor.c       | 13 +++++++------
@@ -17,7 +18,7 @@ Use the MSVC compatibility files in Stimfit and keep file-local portability chan
  biosig4c++/t210/sopen_scp_read.c   |  5 +++--
  biosig4c++/t230/sopen_hl7aecg.cpp  |  2 ++
  biosig4c++/win32/getlogin.c        |  4 ++--
- 12 files changed, 57 insertions(+), 19 deletions(-)
+ 13 files changed, 47 insertions(+), 26 deletions(-)
 
 diff --git a/biosig4c++/CMakeLists.txt b/biosig4c++/CMakeLists.txt
 index 4c4f65f7..95581a33 100644
@@ -69,7 +70,7 @@ index e498a135..45c06aef 100644
  #include <stdio.h>
  #include <string.h>
 diff --git a/biosig4c++/biosig.c b/biosig4c++/biosig.c
-index 2d7380ef..dce67a28 100644
+index 80753e81..9609a87e 100644
 --- a/biosig4c++/biosig.c
 +++ b/biosig4c++/biosig.c
 @@ -86,7 +86,9 @@ int __cdecl stat(const char *_Filename,struct stat *_Stat);
@@ -82,59 +83,38 @@ index 2d7380ef..dce67a28 100644
  
  
  #ifdef _WIN32
-@@ -629,6 +631,7 @@ ssize_t iftell(HDRTYPE* hdr) {
- }
- 
- int ifsetpos(HDRTYPE* hdr, size_t *pos) {
-+#ifndef _MSC_VER
- #if __gnu_linux__
+@@ -633,7 +635,7 @@ int ifsetpos(HDRTYPE* hdr, size_t *pos) {
  	// gnu linux on sparc needs this
- 	fpos_t p;
-@@ -639,6 +642,7 @@ int ifsetpos(HDRTYPE* hdr, size_t *pos) {
  	fpos_t p;
  	p.__pos = *pos;
- #endif
-+#endif
- 
- #ifdef ZLIB_H
- 	if (hdr->FILE.COMPRESSION) {
-@@ -650,6 +654,9 @@ int ifsetpos(HDRTYPE* hdr, size_t *pos) {
- 	else
- #endif
- 	{
-+#ifdef _MSC_VER
-+	return stf_biosig_msvc_setpos(hdr->FILE.FID, pos);
-+#else
- 	int c= fsetpos(hdr->FILE.FID,&p);
+-#elif __sparc__ || __APPLE__ || __MINGW32__ || ANDROID || __NetBSD__ || __CYGWIN__ || __FreeBSD__
++#elif __sparc__ || __APPLE__ || __MINGW32__ || ANDROID || __NetBSD__ || __CYGWIN__ || __FreeBSD__ || defined(_MSC_VER)
+ 	fpos_t p = *pos;
+ #else
+ 	fpos_t p;
+@@ -654,7 +656,7 @@ int ifsetpos(HDRTYPE* hdr, size_t *pos) {
  #if __gnu_linux__
  	// gnu linux on sparc needs this
-@@ -660,6 +667,7 @@ int ifsetpos(HDRTYPE* hdr, size_t *pos) {
  	*pos = p.__pos;
- #endif
- 	return(c);
-+#endif
- 	}
- }
- 
-@@ -675,6 +683,9 @@ int ifgetpos(HDRTYPE* hdr, size_t *pos) {
- 	} else
- #endif
+-#elif __sparc__ || __APPLE__ || __MINGW32__ || ANDROID || __NetBSD__ || __CYGWIN__ || __FreeBSD__
++#elif __sparc__ || __APPLE__ || __MINGW32__ || ANDROID || __NetBSD__ || __CYGWIN__ || __FreeBSD__ || defined(_MSC_VER)
+ 	*pos = p;
+ #else
+ 	*pos = p.__pos;
+@@ -677,10 +679,11 @@ int ifgetpos(HDRTYPE* hdr, size_t *pos) {
  	{
-+#ifdef _MSC_VER
-+		return stf_biosig_msvc_getpos(hdr->FILE.FID, pos);
-+#else
  		fpos_t p;
  		int c = fgetpos(hdr->FILE.FID, &p);
++		if (c != 0) return(c);
  #if __gnu_linux__
-@@ -686,6 +697,7 @@ int ifgetpos(HDRTYPE* hdr, size_t *pos) {
+ 		// gnu linux on sparc needs this
  		*pos = p.__pos;	// ugly hack but working
- #endif
- 		return(c);
-+#endif
- 	}
- }
- 
-@@ -7789,7 +7801,7 @@ if (VERBOSE_LEVEL > 7) fprintf(stdout,"biosig/%s (line %d): #%d label <%s>\n", _
+-#elif __sparc__ || __APPLE__ || __MINGW32__ || ANDROID || __NetBSD__ || __CYGWIN__ || __FreeBSD__
++#elif __sparc__ || __APPLE__ || __MINGW32__ || ANDROID || __NetBSD__ || __CYGWIN__ || __FreeBSD__ || defined(_MSC_VER)
+ 		*pos = p;
+ #else
+ 		*pos = p.__pos;	// ugly hack but working
+@@ -7800,7 +7803,7 @@ if (VERBOSE_LEVEL>7) fprintf(stdout,"EDF+ event\n\ts1:\t<%s>\n\ts2:\t<%s>\n\ts3:
  		}
  		if (fid != NULL) {
  			size_t N_EVENTS = 0;
@@ -143,7 +123,7 @@ index 2d7380ef..dce67a28 100644
  			char buf[sz+1];
  			hdr->EVENT.SampleRate = hdr->SampleRate;
  			while (!feof(fid)) {
-@@ -12822,8 +12834,8 @@ void collapse_rawdata(HDRTYPE *hdr, void *buf, size_t count) {
+@@ -12834,8 +12837,8 @@ void collapse_rawdata(HDRTYPE *hdr, void *buf, size_t count) {
  	}
  
  	for (k4 = 0; k4 < count; k4++) {
@@ -186,33 +166,47 @@ index 3357c7e3..03b3ba85 100644
  
  	// in case of success, memory is managed by its own pointer *mem
 diff --git a/biosig4c++/igor/IgorBin.h b/biosig4c++/igor/IgorBin.h
-index 35bb94a3..1e3894c6 100644
+index 35bb94a3..e3ed2120 100644
 --- a/biosig4c++/igor/IgorBin.h
 +++ b/biosig4c++/igor/IgorBin.h
-@@ -42,6 +42,10 @@ extern "C" {
- 	*/
- 	#define ptr_t uint32_t
- 	#define Handle uint32_t
-+#elif defined(_MSC_VER)
-+	#pragma pack(push,2)
-+	#define ptr_t uint32_t
-+	#define Handle uint32_t
- #elif GENERATINGPOWERPC
- 	#pragma options align=mac68k
+@@ -33,7 +33,7 @@ extern "C" {
  #endif
-@@ -218,6 +222,10 @@ typedef WavePtr5 *WaveHandle5;
+ 
+ // All structures written to disk are 2-byte-aligned.
+-#if __GNUC__
++#if defined(__GNUC__) || defined(_MSC_VER)
+ 	#pragma pack(push,2)
+ 	/*
+  	igor uses a 32bit memory model, all pointers are 32 bit. 
+@@ -214,7 +214,7 @@ typedef struct WaveHeader5 WaveHeader5;
+ typedef WaveHeader5 *WavePtr5;
+ typedef WavePtr5 *WaveHandle5;
+ 
+-#if __GNUC__
++#if defined(__GNUC__) || defined(_MSC_VER)
  	#pragma pack(pop)
  	#undef ptr_t
  	#undef Handle
-+#elif defined(_MSC_VER)
-+	#pragma pack(pop)
-+	#undef ptr_t
-+	#undef Handle
- #elif GENERATINGPOWERPC
- 	#pragma options align=reset
- #endif
+diff --git a/biosig4c++/physicalunits.c b/biosig4c++/physicalunits.c
+index 1094fcc8..28aff575 100644
+--- a/biosig4c++/physicalunits.c
++++ b/biosig4c++/physicalunits.c
+@@ -141,11 +141,11 @@ uint16_t PhysDimCode(const char* PhysDim0)
+ 	char *s1;
+ 
+ 	if (PhysDim0==NULL) return(0);
+-	while (isspace(*PhysDim0)) PhysDim0++;	// remove leading whitespace
++	while (isspace((unsigned char)*PhysDim0)) PhysDim0++;	// remove leading whitespace
+ 	size_t inlen = strlen(PhysDim0);
+ 	if (inlen==0) return(0);
+ 
+-	while (inlen && isspace(PhysDim0[--inlen]));
++	while (inlen && isspace((unsigned char)PhysDim0[--inlen]));
+ 	inlen++;
+ 
+ 	// special case:  "°C" encoded in Windows Code Page 1252, and ISO/IEC 8859-1 (8859 Part 1 or "ISO Latin-1")
 diff --git a/biosig4c++/t210/sopen_alpha_read.c b/biosig4c++/t210/sopen_alpha_read.c
-index 0e9bcf52..39f002f9 100644
+index 7d88bc9f..8dad7571 100644
 --- a/biosig4c++/t210/sopen_alpha_read.c
 +++ b/biosig4c++/t210/sopen_alpha_read.c
 @@ -51,7 +51,7 @@ EXTERN_C void sopen_alpha_read(HDRTYPE* hdr) {
@@ -287,7 +281,7 @@ index 9e381b9a..31ac1dd2 100644
  		case 0: 				// text waves
  			biosigERROR(hdr, B4C_FORMAT_UNSUPPORTED, "Igor/IBW: text waves not supported");
 diff --git a/biosig4c++/t210/sopen_medilog.c b/biosig4c++/t210/sopen_medilog.c
-index bd1f8f6d..bfd66ba6 100644
+index d8ae7d71..5c11fe33 100644
 --- a/biosig4c++/t210/sopen_medilog.c
 +++ b/biosig4c++/t210/sopen_medilog.c
 @@ -21,6 +21,7 @@
@@ -298,7 +292,7 @@ index bd1f8f6d..bfd66ba6 100644
  #include "../biosig-dev.h"
  
  #if defined(_WIN32)
-@@ -229,7 +230,7 @@ void sopen_medilog_read(HDRTYPE* hdr) {
+@@ -238,7 +239,7 @@ void sopen_medilog_read(HDRTYPE* hdr) {
  			CHANNEL_TYPE *hc = hdr->CHANNEL + ch;
  			hc->SPR = hdr->SPR;
  			hc->PhysDimCode = 4275;	// uV
@@ -359,10 +353,10 @@ index 267187e8..1074f921 100644
  #include "../biosig.h"
  #if defined(WITH_LIBTINYXML)
 diff --git a/biosig4c++/win32/getlogin.c b/biosig4c++/win32/getlogin.c
-index cc8fee40..3a1a8864 100644
+index 4aaa4c42..f53f59d9 100644
 --- a/biosig4c++/win32/getlogin.c
 +++ b/biosig4c++/win32/getlogin.c
-@@ -20,14 +20,14 @@
+@@ -8,14 +8,14 @@
  // #include <config.h>
  
  /* Specification.  */
@@ -380,4 +374,4 @@ index cc8fee40..3a1a8864 100644
  
  char *
 
-base-commit: 939cb82d0ba041d79388d15f97c9d7da3018bbf4
+base-commit: e9f190693f1c7bd35bc7436bc3586e9603b6b1c9

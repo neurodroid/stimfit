@@ -18,6 +18,8 @@ function(stf_biosig_configure_msvc_sources source_list)
     t210/sopen_nicolet.c t210/sopen_rhd2000_read.c t210/sopen_sqlite.c
   )
   list(APPEND sources "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/unsupported_readers.c")
+  # BioSig unit names use UTF-8 literals alongside explicit Latin-1 bytes.
+  set_property(SOURCE physicalunits.c APPEND PROPERTY COMPILE_OPTIONS /utf-8)
   if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
     if(CMAKE_C_COMPILER_VERSION VERSION_LESS "19.39.33428")
       message(FATAL_ERROR "BioSig requires Visual Studio 2022 17.9 (MSVC 19.39.33428) or newer")

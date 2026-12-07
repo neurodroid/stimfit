@@ -4,10 +4,10 @@ This repository keeps MSVC compatibility for biosig as a downstream patch queue.
 Upstream biosig does not accept MSVC support, so patches are applied only to a
 throwaway working copy outside the submodule tree.
 
-Submodule builds are pinned to tested upstream master revision **939cb82d**
-(`939cb82d0ba041d79388d15f97c9d7da3018bbf4`, BioSig 4.0.3),
+Submodule builds are pinned to upstream release tag **v4.0.5**
+(`e9f190693f1c7bd35bc7436bc3586e9603b6b1c9`, BioSig 4.0.5),
 through `cmake/StimfitBiosigVersion.cmake` and the recorded `src/biosig` commit.
-The expected release metadata is 4.0.3 and is independent of the library
+The expected release metadata is 4.0.5 and is independent of the library
 API/ABI version. Validation requires the exact Git commit and supersedes obsolete
 revision/tag cache entries automatically. The Windows vcpkg manifest includes
 libiconv for channel-label decoding.
@@ -73,12 +73,12 @@ The helper script prints and writes the resolved paths to:
 When updating the pinned biosig version, refresh patches from your local biosig
 branch that contains MSVC fixes.
 
-1. Checkout/update `src/biosig` to the pinned revision (currently `939cb82d0ba041d79388d15f97c9d7da3018bbf4`).
+1. Checkout/update `src/biosig` to the pinned revision (currently `e9f190693f1c7bd35bc7436bc3586e9603b6b1c9`).
 2. Rebase/update your biosig patch branch against that commit.
 3. Export patch queue into this repository:
 
 ```powershell
-git -C src/biosig format-patch --no-signature --base=939cb82d0ba041d79388d15f97c9d7da3018bbf4 939cb82d0ba041d79388d15f97c9d7da3018bbf4..feature/msvc2022-libbiosig -o ../../cmake/patches/biosig-msvc
+git -C src/biosig format-patch --no-signature --base=e9f190693f1c7bd35bc7436bc3586e9603b6b1c9 e9f190693f1c7bd35bc7436bc3586e9603b6b1c9..feature/msvc2022-libbiosig -o ../../cmake/patches/biosig-msvc
 ```
 
 4. Re-run helper script to verify patches still apply and build:

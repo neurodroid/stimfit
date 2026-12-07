@@ -2,8 +2,8 @@ include_guard(GLOBAL)
 
 # Pin a tested upstream revision, independently of release and API/ABI versions.
 # Normal variables supersede obsolete pins in existing CMake caches.
-set(STF_BIOSIG_VERSION "4.0.3")
-set(STF_BIOSIG_REVISION "939cb82d0ba041d79388d15f97c9d7da3018bbf4")
+set(STF_BIOSIG_VERSION "4.0.5")
+set(STF_BIOSIG_REVISION "e9f190693f1c7bd35bc7436bc3586e9603b6b1c9")
 # Retain the legacy caller/cache name as an alias for the exact revision.
 set(STF_BIOSIG_EXPECTED_TAG "${STF_BIOSIG_REVISION}")
 
