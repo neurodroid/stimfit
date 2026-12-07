@@ -204,7 +204,7 @@ TEST_P(ABF2ImportTest, BioSigAcceptsMissingStringIndices) {
 
 TEST_P(ABF2ImportTest, ExplicitBioSigChoiceIsHonoured) {
     if (!stfio::check_biosig_version(3, 0, 2))
-        GTEST_SKIP() << "ABF2 import requires BioSig API version 3.0.2";
+        GTEST_SKIP() << "Forced reads before BioSig API 3.0.2 do not supply reliable ABF2 channel units";
     stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
     Recording expected, recording;
     ASSERT_EQ(stfio::importBiosigFile(path.string(), expected, progress, true), stfio::biosig);
