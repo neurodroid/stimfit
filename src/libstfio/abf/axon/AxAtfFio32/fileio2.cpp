@@ -495,7 +495,7 @@ static int getsUnBuf(ATF_FILEINFO *pATF, LPSTR pszString, DWORD dwBufSize)
          *pszTerm++ = '\0';
 
          // Set the count of bytes to back up in the file.
-          ptrdiff_t nCount = (pszThisRead + dwBytesRead) - pszTerm;
+         const auto nCount = (pszThisRead + dwBytesRead) - pszTerm;
 
          // adjust file position if we find a line terminator before the end of the buffer we have just read;
          if (nCount < 0)
