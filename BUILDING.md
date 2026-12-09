@@ -97,6 +97,7 @@ Useful variants:
 
 ```bash
 ./build_linux_cmake.sh --without-python
+./build_linux_cmake.sh --test
 ./build_linux_cmake.sh --install
 ./build_linux_cmake.sh --package-generator TGZ
 ```
@@ -117,6 +118,7 @@ What the script does:
 - enables or disables embedded Python support
 - prefers system Biosig (`STF_WITH_BIOSIG=ON`, `STF_BIOSIG_PROVIDER=SYSTEM`); use `--biosig-provider SUBMODULE` to build the pinned release explicitly
 - builds with [`cmake`](CMakeLists.txt)
+- with `--test`, builds the test targets and runs CTest before any requested installation or packaging
 - optionally installs into a local prefix under `build/linux-*/install`
 - optionally runs `cpack` to create distributable artifacts
 

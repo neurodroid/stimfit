@@ -1,13 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
-# Configure, build, install, and optionally package Stimfit on GNU/Linux using CMake.
+# Configure and build Stimfit on GNU/Linux using CMake, with optional testing,
+# installation, and packaging.
 #
 # Usage:
 #   ./build_linux_cmake.sh
 #   ./build_linux_cmake.sh --without-python
 #   ./build_linux_cmake.sh --biosig-provider SUBMODULE
 #   ./build_linux_cmake.sh --with-python --install-prefix build/linux-python/install
+#   ./build_linux_cmake.sh --test
 #   ./build_linux_cmake.sh --install
 #   ./build_linux_cmake.sh --package-generator TGZ
 #
@@ -24,6 +26,7 @@ GENERATOR="Ninja"
 BUILD_TYPE="Release"
 WITH_PYTHON=1
 BIOSIG_PROVIDER="SYSTEM"
+RUN_TESTS=0
 DO_INSTALL=0
 PACKAGE_GENERATOR=""
 DEFAULT_SYSTEM_PYTHON="/usr/bin/python3"
@@ -98,6 +101,10 @@ while [[ $# -gt 0 ]]; do
       PACKAGE_GENERATOR="$2"
       shift 2
       ;;
+    --test)
+      RUN_TESTS=1
+      shift
+      ;;
     --install)
       DO_INSTALL=1
       shift
@@ -143,6 +150,10 @@ cmake_configure_args=(
   "-DSTF_BIOSIG_PROVIDER=${BIOSIG_PROVIDER}"
 )
 
+if [[ "$RUN_TESTS" -eq 1 ]]; then
+  cmake_configure_args+=( -DBUILD_TESTING=ON -DSTF_BUILD_TESTS=ON )
+fi
+
 if [[ "$WITH_PYTHON" -eq 1 ]]; then
   PYTHON_EXECUTABLE_GUESS="${PYTHON_EXECUTABLE:-$DEFAULT_SYSTEM_PYTHON}"
   PYTHON_EXECUTABLE_GUESS="$(pick_python_for_cmake "$PYTHON_EXECUTABLE_GUESS")" || {
@@ -168,6 +179,12 @@ cmake "${cmake_configure_args[@]}"
 
 echo "==> Building"
 stf_build_with_optional_preset "$BUILD_DIR" "$PRESET_BUILD_DIR" "$BUILD_PRESET"
+
+if [[ "$RUN_TESTS" -eq 1 ]]; then
+  echo "==> Running tests"
+  CTEST_OUTPUT_ON_FAILURE=1 CTEST_NO_TESTS_ACTION=error \
+    cmake --build "$BUILD_DIR" --target test
+fi
 
 if [[ "$DO_INSTALL" -eq 1 ]]; then
   if [[ -e "$INSTALL_PREFIX" ]]; then
