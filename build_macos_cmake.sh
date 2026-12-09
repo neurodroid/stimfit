@@ -8,6 +8,7 @@ set -euo pipefail
 #   ./build_macos_cmake.sh
 #   ./build_macos_cmake.sh --with-python
 #   ./build_macos_cmake.sh --without-python
+#   ./build_macos_cmake.sh --test
 #   ./build_macos_cmake.sh --with-python --install-prefix build/macos-app-py/install
 #   ./build_macos_cmake.sh --generator "Unix Makefiles"
 #
@@ -28,6 +29,7 @@ GENERATOR_EXPLICIT=0
 BUILD_DIR_EXPLICIT=0
 INSTALL_PREFIX_EXPLICIT=0
 WITH_PYTHON=1
+RUN_TESTS=OFF
 DEFAULT_MACPORTS_PYTHON="/opt/local/bin/python3.14"
 
 pick_python_for_cmake() {
@@ -85,6 +87,10 @@ while [[ $# -gt 0 ]]; do
       GENERATOR="$2"
       GENERATOR_EXPLICIT=1
       shift 2
+      ;;
+    --test)
+      RUN_TESTS=ON
+      shift
       ;;
     -h|--help)
       sed -n '1,35p' "$0"
@@ -158,7 +164,14 @@ cmake_configure_args=(
   -UCMAKE_MAKE_PROGRAM
   -USTF_USE_BIOSIG_SUBMODULE
   "-DCMAKE_INSTALL_PREFIX=${INSTALL_PREFIX}"
+  "-DSTF_BUILD_TESTS=${RUN_TESTS}"
 )
+
+if [[ "$RUN_TESTS" == "ON" ]]; then
+  cmake_configure_args+=( -DBUILD_TESTING=ON )
+  # Build all targets, including the test executables needed for installation.
+  BUILD_PRESET=""
+fi
 
 if [[ "$WITH_PYTHON" -eq 1 ]]; then
   PYTHON_EXECUTABLE_GUESS="${PYTHON_EXECUTABLE:-$DEFAULT_MACPORTS_PYTHON}"
@@ -197,6 +210,16 @@ cmake "${cmake_configure_args[@]}"
 
 echo "==> Building"
 stf_build_with_optional_preset "$BUILD_DIR" "$PRESET_BUILD_DIR" "$BUILD_PRESET"
+
+if [[ "$RUN_TESTS" == "ON" ]]; then
+  echo "==> Running tests"
+  TEST_TARGET="test"
+  if [[ "$GENERATOR" == "Xcode" ]]; then
+    TEST_TARGET="RUN_TESTS"
+  fi
+  CTEST_OUTPUT_ON_FAILURE=1 CTEST_NO_TESTS_ACTION=error \
+    cmake --build "$BUILD_DIR" --target "$TEST_TARGET"
+fi
 
 if [[ -e "$INSTALL_PREFIX" ]]; then
   echo "==> Removing existing install prefix: $INSTALL_PREFIX"

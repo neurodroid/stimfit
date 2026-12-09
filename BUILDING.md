@@ -157,6 +157,13 @@ Python-enabled app bundle build:
 ./build_macos_cmake.sh --with-python
 ```
 
+Use `--test` to build the test targets and run CTest before installing the app
+bundle. A test failure stops the script before it replaces an existing install.
+
+```bash
+./build_macos_cmake.sh --test
+```
+
 What the script does:
 
 - configures a dedicated macOS CMake build tree under `build/macos-app*`
