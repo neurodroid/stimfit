@@ -79,6 +79,7 @@ $(function() {
 
 <div class="header">
   <div class="summary">
+<a href="#namespaces">Namespaces</a> &#124;
 <a href="#nested-classes">Classes</a> &#124;
 <a href="#enum-members">Enumerations</a> &#124;
 <a href="#enumval-members">Enumerator</a> &#124;
@@ -88,6 +89,10 @@ $(function() {
 </div><!--header-->
 <div class="contents">
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-namespaces" class="groupheader"><a id="namespaces" name="namespaces"></a>
+Namespaces</h2></td></tr>
+<tr class="memitem:stfio_3A_3Adetail" id="r_stfio_3A_3Adetail"><td class="memItemLeft" align="right" valign="top">namespace &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="../../d5/d72/namespacestfio_1_1detail.html">stfio::detail</a></td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
 <tr class="memitem:stfio_3A_3AProgressInfo" id="r_stfio_3A_3AProgressInfo"><td class="memItemLeft" align="right" valign="top">class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="../../dc/d60/classstfio_1_1ProgressInfo.html">stfio::ProgressInfo</a></td></tr>
@@ -148,6 +153,7 @@ Functions</h2></td></tr>
 <tr class="memdesc:gae681c312d4b22301dc8e89aebf9611b6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Attempts to determine the filetype from the filter extension.  <br /></td></tr>
 <tr class="memitem:ga2198b94af2b3838fab18f8f2d5b6202a" id="r_ga2198b94af2b3838fab18f8f2d5b6202a"><td class="memItemLeft" align="right" valign="top"><a class="el" href="../../d5/dc4/core_8h.html#abcf8bc71808c6e0c0d5c3a0b16820e7c">StfioDll</a> std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga2198b94af2b3838fab18f8f2d5b6202a">stfio::findExtension</a> (<a class="el" href="#ga02075993eeebe3c1378924b7de90f8fc">stfio::filetype</a> ftype)</td></tr>
 <tr class="memdesc:ga2198b94af2b3838fab18f8f2d5b6202a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Returns file extension for a file type.  <br /></td></tr>
+<tr class="memitem:ga7a0ab1535f8b549de37cbd9db172144b" id="r_ga7a0ab1535f8b549de37cbd9db172144b"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga7a0ab1535f8b549de37cbd9db172144b">stfio::detail::isLittleEndian</a> ()</td></tr>
 <tr class="memitem:ga012fd490b2bab603a91ef598331ee46f" id="r_ga012fd490b2bab603a91ef598331ee46f"><td class="memItemLeft" align="right" valign="top"><a class="el" href="../../d5/dc4/core_8h.html#abcf8bc71808c6e0c0d5c3a0b16820e7c">StfioDll</a> <a class="el" href="../../d1/d57/structstfio_1_1ReaderInfo.html">ReaderInfo</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga012fd490b2bab603a91ef598331ee46f">stfio::getReaderInfo</a> (const std::string &amp;filename, <a class="el" href="#ga02075993eeebe3c1378924b7de90f8fc">filetype</a> hint=<a class="el" href="#gga02075993eeebe3c1378924b7de90f8fca3787368d00529ff9e2116d1f91104473">none</a>)</td></tr>
 <tr class="memdesc:ga012fd490b2bab603a91ef598331ee46f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Inspect file headers to recommend a reader without loading the samples.  <br /></td></tr>
 <tr class="memitem:gaa6a506f4ef725001b3e5ffee0e0d2588" id="r_gaa6a506f4ef725001b3e5ffee0e0d2588"><td class="memItemLeft" align="right" valign="top"><a class="el" href="../../d5/dc4/core_8h.html#abcf8bc71808c6e0c0d5c3a0b16820e7c">StfioDll</a> bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gaa6a506f4ef725001b3e5ffee0e0d2588">stfio::hasNativeReader</a> (<a class="el" href="#ga02075993eeebe3c1378924b7de90f8fc">filetype</a> type)</td></tr>
@@ -206,7 +212,7 @@ Variables</h2></td></tr>
 <tr><td class="fieldname"><a id="ggaf7b5914494125b231ce2fc80dc8edebba8e5f3adee38c8fccc13c1f3be0143796" name="ggaf7b5914494125b231ce2fc80dc8edebba8e5f3adee38c8fccc13c1f3be0143796"></a>native&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00150">150</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00158">158</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
 
 </div>
 </div>
@@ -498,7 +504,34 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>true if the file has successfully been read, false otherwise. </dd></dl>
 
-<p class="reference">References <a class="el" href="../../d9/df7/stfio_8h_source.html#l00150">automatic</a>, and <a class="el" href="../../d5/dc4/core_8h_source.html#l00049">StfioDll</a>.</p>
+<p class="reference">References <a class="el" href="../../d9/df7/stfio_8h_source.html#l00158">automatic</a>, and <a class="el" href="../../d5/dc4/core_8h_source.html#l00049">StfioDll</a>.</p>
+
+</div>
+</div>
+<a id="ga7a0ab1535f8b549de37cbd9db172144b" name="ga7a0ab1535f8b549de37cbd9db172144b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga7a0ab1535f8b549de37cbd9db172144b">&#9670;&#160;</a></span>isLittleEndian()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool stfio::detail::isLittleEndian </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00151">151</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
 
 </div>
 </div>
@@ -969,7 +1002,7 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00154">154</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00162">162</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
 
 </div>
 </div>
@@ -1023,7 +1056,7 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00155">155</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00163">163</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
 
 </div>
 </div>
@@ -1058,7 +1091,7 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00157">157</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00165">165</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
 
 </div>
 </div>
@@ -1074,7 +1107,7 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00156">156</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00164">164</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
 
 </div>
 </div>
@@ -1128,7 +1161,7 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00153">153</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d9/df7/stfio_8h_source.html#l00161">161</a> of file <a class="el" href="../../d9/df7/stfio_8h_source.html">stfio.h</a>.</p>
 
 </div>
 </div>

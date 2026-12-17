@@ -192,10 +192,11 @@ var searchData=
   ['isfitted_189',['isFitted',['../d3/d1b/group__stfgen.html#gaab1c761684c4c36634819bb25f268043',1,'stf::SectionAttributes']]],
   ['isinitialized_190',['IsInitialized',['../d7/d1a/group__wxstf.html#ga3564a978b8c05a92b72c91c881cb832f',1,'wxStfDoc']]],
   ['isintegrated_191',['isIntegrated',['../d3/d1b/group__stfgen.html#ga0d68ad1d9b087409a83c558da5cd48d9',1,'stf::SectionAttributes']]],
-  ['islogscalex_192',['isLogScaleX',['../d0/d53/classXZoom.html#a8d63712f3a4c68497a82b4667221ec69',1,'XZoom']]],
-  ['islogscaley_193',['isLogScaleY',['../dc/de8/classYZoom.html#a567f0d098e5946bce74b0bcc97bc328d',1,'YZoom']]],
-  ['isok_194',['IsOK',['../dd/dff/classCFileDescriptor.html#a262d265ecea9da86cbf773beada22065',1,'CFileDescriptor']]],
-  ['isshown_195',['isShown',['../d6/de9/structAxoGraphXTraceHeader.html#af824dd9d2dc2c1bf529ae832087e37af',1,'AxoGraphXTraceHeader']]],
-  ['isvoltageclamp_196',['isVoltageClamp',['../de/d99/structHeaderSettings.html#a394a96bb0f493964d2242407792f920e',1,'HeaderSettings']]],
-  ['item_197',['item',['../dd/d60/Son_8h.html#a2175d6fe69fc278b6e5fed92308eefb2',1,'Son.h']]]
+  ['islittleendian_192',['isLittleEndian',['../d6/dfb/group__stfio.html#ga7a0ab1535f8b549de37cbd9db172144b',1,'stfio::detail']]],
+  ['islogscalex_193',['isLogScaleX',['../d0/d53/classXZoom.html#a8d63712f3a4c68497a82b4667221ec69',1,'XZoom']]],
+  ['islogscaley_194',['isLogScaleY',['../dc/de8/classYZoom.html#a567f0d098e5946bce74b0bcc97bc328d',1,'YZoom']]],
+  ['isok_195',['IsOK',['../dd/dff/classCFileDescriptor.html#a262d265ecea9da86cbf773beada22065',1,'CFileDescriptor']]],
+  ['isshown_196',['isShown',['../d6/de9/structAxoGraphXTraceHeader.html#af824dd9d2dc2c1bf529ae832087e37af',1,'AxoGraphXTraceHeader']]],
+  ['isvoltageclamp_197',['isVoltageClamp',['../de/d99/structHeaderSettings.html#a394a96bb0f493964d2242407792f920e',1,'HeaderSettings']]],
+  ['item_198',['item',['../dd/d60/Son_8h.html#a2175d6fe69fc278b6e5fed92308eefb2',1,'Son.h']]]
 ];

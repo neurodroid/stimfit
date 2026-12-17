@@ -26,5 +26,6 @@ var searchData=
   ['isempty_23',['IsEmpty',['../d3/d1b/group__stfgen.html#ga352c5d031a1926c9c3cd238e86d29bab',1,'stfnum::Table']]],
   ['isemptycell_24',['IsEmptyCell',['../d7/d1a/group__wxstf.html#ga72cc04a488294853caf3286524b26e66',1,'wxStfTable']]],
   ['isinitialized_25',['IsInitialized',['../d7/d1a/group__wxstf.html#ga3564a978b8c05a92b72c91c881cb832f',1,'wxStfDoc']]],
-  ['isok_26',['IsOK',['../dd/dff/classCFileDescriptor.html#a262d265ecea9da86cbf773beada22065',1,'CFileDescriptor']]]
+  ['islittleendian_26',['isLittleEndian',['../d6/dfb/group__stfio.html#ga7a0ab1535f8b549de37cbd9db172144b',1,'stfio::detail']]],
+  ['isok_27',['IsOK',['../dd/dff/classCFileDescriptor.html#a262d265ecea9da86cbf773beada22065',1,'CFileDescriptor']]]
 ];
