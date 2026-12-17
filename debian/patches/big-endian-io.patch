@@ -1,0 +1,116 @@
+Description: Guard native ABF and CFS operations on big-endian hosts
+ The native libraries read or write little-endian structures in host
+ byte order. A one-channel CFS file written on s390x is interpreted as
+ having 256 channels by BioSig 4.0.5, which can hang during inspection.
+ Prevent invalid exports, keep automatic import on BioSig and reject
+ explicit native requests for these formats. Exercise these errors in
+ the I/O tests while keeping the little-endian round trips.
+Bug-Debian: https://bugs.debian.org/1157886
+Origin: upstream, https://github.com/neurodroid/stimfit/commit/0d2c57e4d306b5858d2ac8599c6223179c086d26
+Last-Update: 2026-12-17
+
+--- a/src/libstfio/stfio.h
++++ b/src/libstfio/stfio.h
+@@ -146,6 +146,14 @@
+ StfioDll std::string
+ findExtension(stfio::filetype ftype);
+ 
++namespace detail {
++// The native ABF and CFS libraries use host-order structs for little-endian files.
++inline bool isLittleEndian() {
++    const unsigned short one = 1;
++    return *reinterpret_cast<const unsigned char*>(&one) == 1;
++}
++}
++
+ //! Reader selection is independent of the file format.
+ enum class fileReader { automatic, biosig, native };
+ 
+--- a/src/libstfio/stfio.cpp
++++ b/src/libstfio/stfio.cpp
+@@ -168,7 +168,9 @@
+ 
+ bool stfio::hasNativeReader(filetype type) {
+     switch (type) {
+-    case abf: case atf: case hdf5: case cfs: case intan:
++    case abf: case cfs:
++        return detail::isLittleEndian();
++    case atf: case hdf5: case intan:
+ #if !defined(WITH_BIOSIG)
+     case axg: case heka:
+ #endif
+@@ -234,6 +236,8 @@
+         throw std::runtime_error("This build does not include the BioSig reader.");
+ #endif
+     }
++    if (!info.nativeAvailable && (info.type == abf || info.type == cfs))
++        throw std::runtime_error("Native ABF and CFS readers require a little-endian system.");
+     ImportNative(fName, info.type, ReturnData, progDlg);
+     if (usedReader) *usedReader = fileReader::native;
+     return true;
+--- a/src/libstfio/biosig/biosiglib.cpp
++++ b/src/libstfio/biosig/biosiglib.cpp
+@@ -84,7 +84,7 @@
+     if (!info.biosigAvailable) return;
+     info.recommended = fileReader::biosig;
+ 
+-    if (format == ABF2) {
++    if (format == ABF2 && hasNativeReader(stfio::abf)) {
+         ABF2Info native;
+         if (getABF2Info(filename, native)) {
+             if (native.names.size() != static_cast<std::size_t>(biosig_get_number_of_channels(hdr.get()))
+--- a/src/libstfio/cfs/cfslib.cpp
++++ b/src/libstfio/cfs/cfslib.cpp
+@@ -220,6 +220,8 @@
+ 
+ bool stfio::exportCFSFile(const std::string& fName, const Recording& WData, stfio::ProgressInfo& progDlg) {
+     std::string errorMsg;
++    if (!detail::isLittleEndian())
++        throw std::runtime_error("CFS export requires a little-endian system.");
+     if (fName.length()>1024) {
+         throw std::runtime_error(
+             "Sorry for the inconvenience, but the CFS\n"
+--- a/src/test/abf.cpp
++++ b/src/test/abf.cpp
+@@ -142,6 +142,14 @@
+ };
+ 
+ TEST_P(ABF2ImportTest, PreservesSamplesCalibrationAndMetadata) {
++    if (!stfio::detail::isLittleEndian()) {
++#ifdef WITH_BIOSIG
++        if (!stfio::check_biosig_version(3, 0, 4))
++            GTEST_SKIP() << "Full ABF2 metadata without native fallback requires BioSig API 3.0.4";
++#else
++        GTEST_SKIP() << "ABF2 import on big-endian systems requires BioSig";
++#endif
++    }
+     const auto [channels, floatingPoint, type] = GetParam();
+     stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
+     Recording recording;
+@@ -184,6 +192,13 @@
+     stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
+     Recording recording;
+     auto used = stfio::fileReader::automatic;
++    if (!stfio::detail::isLittleEndian()) {
++        EXPECT_FALSE(stfio::hasNativeReader(stfio::abf));
++        EXPECT_THROW(stfio::importFile(path.string(), std::get<2>(GetParam()), recording,
++            stfio::txtImportSettings(), progress, stfio::fileReader::native, &used), std::runtime_error);
++        EXPECT_EQ(used, stfio::fileReader::automatic);
++        return;
++    }
+     ASSERT_TRUE(stfio::importFile(path.string(), std::get<2>(GetParam()), recording,
+         stfio::txtImportSettings(), progress, stfio::fileReader::native, &used));
+     EXPECT_EQ(used, stfio::fileReader::native);
+@@ -251,6 +266,12 @@
+     source[0].SetChannelName("Voltage");
+     source[0].SetYUnits("mV");
+     for (int n = 0; n < 16; ++n) source[0][0].get_w()[n] = n - 8;
++    if (!stfio::detail::isLittleEndian()) {
++        EXPECT_FALSE(stfio::hasNativeReader(stfio::cfs));
++        EXPECT_THROW(stfio::exportCFSFile(fixture.path.string(), source, progress), std::runtime_error);
++        EXPECT_FALSE(std::filesystem::exists(fixture.path));
++        return;
++    }
+     ASSERT_TRUE(stfio::exportCFSFile(fixture.path.string(), source, progress));
+     const auto info = stfio::getReaderInfo(fixture.path.string());
+     EXPECT_TRUE(info.biosigAvailable);

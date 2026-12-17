@@ -1,3 +1,11 @@
+stimfit (0.17.4-3) unstable; urgency=medium
+
+  * Backport the upstream fix for big-endian systems. Use BioSig for ABF
+    and CFS imports and reject native CFS exports before writing an
+    invalid file. Fixes the I/O test timeout on s390x. Closes: #1157886.
+
+ -- Christoph Schmidt-Hieber <christsc@gmx.de>  Thu, 17 Dec 2026 07:49:30 +0000
+
 stimfit (0.17.4-2) unstable; urgency=medium
 
   * Backport the upstream ABF2 fixture and reader selection checks for
