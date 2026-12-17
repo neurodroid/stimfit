@@ -142,6 +142,14 @@ protected:
 };
 
 TEST_P(ABF2ImportTest, PreservesSamplesCalibrationAndMetadata) {
+    if (!stfio::detail::isLittleEndian()) {
+#ifdef WITH_BIOSIG
+        if (!stfio::check_biosig_version(3, 0, 4))
+            GTEST_SKIP() << "Full ABF2 metadata without native fallback requires BioSig API 3.0.4";
+#else
+        GTEST_SKIP() << "ABF2 import on big-endian systems requires BioSig";
+#endif
+    }
     const auto [channels, floatingPoint, type] = GetParam();
     stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
     Recording recording;
@@ -184,6 +192,13 @@ TEST_P(ABF2ImportTest, ExplicitNativeChoiceIsHonoured) {
     stfio::StdoutProgressInfo progress("ABF import", "", 100, false);
     Recording recording;
     auto used = stfio::fileReader::automatic;
+    if (!stfio::detail::isLittleEndian()) {
+        EXPECT_FALSE(stfio::hasNativeReader(stfio::abf));
+        EXPECT_THROW(stfio::importFile(path.string(), std::get<2>(GetParam()), recording,
+            stfio::txtImportSettings(), progress, stfio::fileReader::native, &used), std::runtime_error);
+        EXPECT_EQ(used, stfio::fileReader::automatic);
+        return;
+    }
     ASSERT_TRUE(stfio::importFile(path.string(), std::get<2>(GetParam()), recording,
         stfio::txtImportSettings(), progress, stfio::fileReader::native, &used));
     EXPECT_EQ(used, stfio::fileReader::native);
@@ -251,6 +266,12 @@ TEST(ReaderSelection, PrefersBioSigWhenNativeIsAlsoAvailable) {
     source[0].SetChannelName("Voltage");
     source[0].SetYUnits("mV");
     for (int n = 0; n < 16; ++n) source[0][0].get_w()[n] = n - 8;
+    if (!stfio::detail::isLittleEndian()) {
+        EXPECT_FALSE(stfio::hasNativeReader(stfio::cfs));
+        EXPECT_THROW(stfio::exportCFSFile(fixture.path.string(), source, progress), std::runtime_error);
+        EXPECT_FALSE(std::filesystem::exists(fixture.path));
+        return;
+    }
     ASSERT_TRUE(stfio::exportCFSFile(fixture.path.string(), source, progress));
     const auto info = stfio::getReaderInfo(fixture.path.string());
     EXPECT_TRUE(info.biosigAvailable);

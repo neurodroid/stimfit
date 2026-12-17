@@ -84,7 +84,7 @@ void stfio::inspectBiosigFile(const std::string& filename, ReaderInfo& info) {
     if (!info.biosigAvailable) return;
     info.recommended = fileReader::biosig;
 
-    if (format == ABF2) {
+    if (format == ABF2 && hasNativeReader(stfio::abf)) {
         ABF2Info native;
         if (getABF2Info(filename, native)) {
             if (native.names.size() != static_cast<std::size_t>(biosig_get_number_of_channels(hdr.get()))

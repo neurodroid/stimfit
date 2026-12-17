@@ -146,6 +146,14 @@ findType(const std::string& ext);
 StfioDll std::string
 findExtension(stfio::filetype ftype);
 
+namespace detail {
+// The native ABF and CFS libraries use host-order structs for little-endian files.
+inline bool isLittleEndian() {
+    const unsigned short one = 1;
+    return *reinterpret_cast<const unsigned char*>(&one) == 1;
+}
+}
+
 //! Reader selection is independent of the file format.
 enum class fileReader { automatic, biosig, native };
 

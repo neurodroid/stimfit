@@ -168,7 +168,9 @@ void ImportNative(const std::string& filename, stfio::filetype type,
 
 bool stfio::hasNativeReader(filetype type) {
     switch (type) {
-    case abf: case atf: case hdf5: case cfs: case intan:
+    case abf: case cfs:
+        return detail::isLittleEndian();
+    case atf: case hdf5: case intan:
 #if !defined(WITH_BIOSIG)
     case axg: case heka:
 #endif
@@ -234,6 +236,8 @@ bool stfio::importFile(
         throw std::runtime_error("This build does not include the BioSig reader.");
 #endif
     }
+    if (!info.nativeAvailable && (info.type == abf || info.type == cfs))
+        throw std::runtime_error("Native ABF and CFS readers require a little-endian system.");
     ImportNative(fName, info.type, ReturnData, progDlg);
     if (usedReader) *usedReader = fileReader::native;
     return true;

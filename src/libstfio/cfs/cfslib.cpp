@@ -220,6 +220,8 @@ std::string stfio::CFSReadVar(short fHandle,short varNo,short varKind) {
 
 bool stfio::exportCFSFile(const std::string& fName, const Recording& WData, stfio::ProgressInfo& progDlg) {
     std::string errorMsg;
+    if (!detail::isLittleEndian())
+        throw std::runtime_error("CFS export requires a little-endian system.");
     if (fName.length()>1024) {
         throw std::runtime_error(
             "Sorry for the inconvenience, but the CFS\n"
