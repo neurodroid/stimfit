@@ -1,11 +1,13 @@
-stimfit (0.17.4-4) UNRELEASED; urgency=medium
+stimfit (0.17.4-4) unstable; urgency=medium
 
+  * Build against wxWidgets 3.4 and require python3-wxgtk4.0 (>= 4.4.0)
+    at build time and at runtime. Closes: #1159243.
   * Find the embedded Python shell in the multiarch library directory.
   * Check that wxPython and Stimfit use the same wxWidgets series and
-    fix GTK shutdown with wxWidgets 3.3 and later. See #1159243.
+    fix GTK shutdown with wxWidgets 3.3 and later.
   * Test the installed GUI, embedded shell and shutdown under Xvfb.
 
- -- Christoph Schmidt-Hieber <christsc@gmx.de>  Sun, 27 Dec 2026 03:21:00 +0000
+ -- Christoph Schmidt-Hieber <christsc@gmx.de>  Sun, 27 Dec 2026 18:21:48 +0000
 
 stimfit (0.17.4-3) unstable; urgency=medium
 
