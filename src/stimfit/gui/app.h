@@ -217,6 +217,9 @@ enum {
 #ifdef WITH_PYTHON
   #include "../sip.h"
   #include <wxPython/wxpy_api.h>
+  #if (defined(__WXMSW__) || defined(__WXGTK__)) && wxCHECK_VERSION(3, 3, 0)
+    #define STF_FINALIZE_PYTHON_AFTER_WXENTRY
+  #endif
 #endif
 // revert to previous behaviour
 #if defined(__WXMAC__) || defined(__WXGTK__)
@@ -269,7 +272,7 @@ public:
      */
     virtual int OnExit();
 
-#if defined(WITH_PYTHON) && defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
+#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
     //! Finalize the embedded interpreter after wxEntry has destroyed wxApp.
     static int FinalizePython();
 #endif

@@ -43,6 +43,11 @@ target_link_libraries(
 
 if(STF_ENABLE_PYTHON)
   target_link_libraries(stimfit_core PUBLIC stimfit::python)
+  if(UNIX AND NOT APPLE)
+    # Debian installs the embedded modules under lib/<multiarch>/stimfit.
+    file(RELATIVE_PATH _stf_python_dir "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBDIR}/stimfit")
+    target_compile_definitions(stimfit_core PRIVATE STF_PYTHON_RELATIVE_DIR="${_stf_python_dir}")
+  endif()
   if(DEFINED STF_NUMPY_INCLUDE AND NOT "${STF_NUMPY_INCLUDE}" STREQUAL "")
     target_include_directories(stimfit_core PRIVATE ${STF_NUMPY_INCLUDE})
   endif()

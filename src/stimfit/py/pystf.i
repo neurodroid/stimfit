@@ -475,7 +475,7 @@ filename -- The file to be opened. On Windows, use double back-
             slashes (\"\\\\\\\\\") between directories to avoid con-
             version to special characters such as \"\\\\t\" or \"\\\\n\".
             Example usage in Windows:
-            file_open(\"C:\\\\\\data\\\\\\datafile.dat\")
+            file_open(\"C:\\\\\\\\data\\\\\\\\datafile.dat\")
             Example usage in Linux:
             file_open(\"/home/cs/data/datafile.dat\")
             This is surprisingly slow when called from python. 
@@ -497,7 +497,7 @@ filename -- The file to be saved. On Windows, use double back-
             slashes (\"\\\\\\\\\") between directories to avoid con-
             version to special characters such as \"\\\\t\" or \"\\\\n\".
             Example usage in Windows:
-            file_save(\"C:\\\\\\data\\\\\\datafile.dat\")
+            file_save(\"C:\\\\\\\\data\\\\\\\\datafile.dat\")
             Example usage in Linux:
             file_save(\"/home/cs/data/datafile.dat\")
             This is surprisingly slow when called from python. 

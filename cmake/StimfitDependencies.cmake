@@ -661,8 +661,8 @@ unset(LAPACK_LIBRARY)
 
 # When linking against an embedded-Python-capable build (wxPython), the C++
 # wxWidgets runtime MUST match the version that wxPython was built against.
-# wxPython 4.2.x uses wx 3.2.x; wxPython 4.3.x uses wx 3.3.x. If Stimfit links
-# against a different wx build, the two runtimes coexist in the same
+# wxPython 4.2, 4.3 and 4.4 normally use wx 3.2, 3.3 and 3.4 respectively.
+# If Stimfit links against a different wx build, the two runtimes coexist in the same
 # process with incompatible ABIs, causing wxPyConvertWrappedPtr to return NULL
 # ("Pointer is zero" at startup).  Set STF_WX_PREFER_MODULE_FIND=ON together
 # with wxWidgets_ROOT_DIR and wxWidgets_LIB_DIR pointing to the wxPython wx
@@ -839,6 +839,25 @@ if(STF_ENABLE_PYTHON)
       if(NOT _stf_wxpy_status EQUAL 0)
         string(STRIP "${_stf_wxpy_err}" _stf_wxpy_err)
         message(FATAL_ERROR "Embedded Python shell requires wxPython to be importable from Python3_EXECUTABLE. ${_stf_wxpy_err}")
+      endif()
+
+      # Check the binding's wxWidgets series, independent of the wxPython version.
+      if(DEFINED wxWidgets_VERSION_MAJOR AND DEFINED wxWidgets_VERSION_MINOR)
+        execute_process(
+          COMMAND ${Python3_EXECUTABLE} -c "${_stf_python_bootstrap}import wx; print(wx.version())"
+          OUTPUT_VARIABLE _stf_wxpy_version
+          OUTPUT_STRIP_TRAILING_WHITESPACE
+          COMMAND_ERROR_IS_FATAL ANY
+        )
+        set(_stf_wx_series "${wxWidgets_VERSION_MAJOR}.${wxWidgets_VERSION_MINOR}")
+        if(_stf_wxpy_version MATCHES "wxWidgets ([0-9]+[.][0-9]+)" AND
+           NOT CMAKE_MATCH_1 STREQUAL _stf_wx_series)
+          message(FATAL_ERROR
+            "Stimfit found wxWidgets ${_stf_wx_series}, but ${Python3_EXECUTABLE} reports "
+            "wxPython ${_stf_wxpy_version}. The embedded shell and Stimfit must share "
+            "the same wxWidgets libraries. Select matching wxWidgets development files "
+            "and wxPython, or build without the shell (-DSTF_ENABLE_PYTHON=OFF).")
+        endif()
       endif()
 
       execute_process(

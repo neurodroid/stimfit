@@ -62,6 +62,7 @@ sudo apt-get install -y \
   libfftw3-dev \
   libhdf5-dev \
   libwxgtk3.2-dev \
+  python3-wxgtk4.0 \
   liblapack-dev \
   libblas-dev \
   libopenblas-dev \
@@ -69,9 +70,24 @@ sudo apt-get install -y \
   python3-numpy
 ```
 
-If you want embedded Python support in the GUI build, make sure the selected `python3`
-interpreter also provides development headers and that the environment includes the
-required runtime Python packages such as `wxPython`, `IPython`, and `numpy`.
+The embedded shell passes native windows between Stimfit and wxPython. Both
+must use the same wxWidgets libraries. Check the selected Python interpreter
+and development files before building.
+
+```bash
+python3 -c 'import wx; print(wx.version())'
+wx-config --version
+```
+
+Compare the **wxWidgets** version in the first line with the second line.
+For example, use `libwxgtk3.4-dev` when the distribution's wxPython reports
+wxWidgets 3.4. Keep `libwxgtk3.2-dev` while it reports 3.2. The `4.0` in
+the Debian package name `python3-wxgtk4.0` does not identify the wxWidgets
+version. If several versions are installed, point CMake's
+`wxWidgets_CONFIG_EXECUTABLE` at the matching wx-config script.
+
+The selected Python interpreter also needs development headers and NumPy.
+IPython is optional.
 
 Run [`build_linux_cmake.sh`](build_linux_cmake.sh) from the repository root:
 

@@ -1593,13 +1593,20 @@ bool wxStfApp::Init_wxPython()
 #endif // __WXMAC__
 
 #ifdef __WXGTK__
-    // Add the cwd to the present path:
-    wxString app_path = GetExecutableDirectory();
-    cwd << wxT("import os\n");
-    cwd << wxT("cwd=\"") << app_path << wxT("/../lib/stimfit\"\n");
-    cwd << wxT("import sys\n");
-    cwd << wxT("sys.path.append(cwd)\n");
+    // Keep the installed shell relocatable and respect the configured libdir.
+    const wxString moduleDir = GetExecutableDirectory() + "/" + wxString::FromUTF8(STF_PYTHON_RELATIVE_DIR);
+    PyObject* path = PySys_GetObject("path");
+    PyObject* directory = PyUnicode_FromWideChar(moduleDir.wc_str(), -1);
+    if (!path || !directory || PyList_Append(path, directory) < 0) {
+        Py_XDECREF(directory);
+        PyErr_Print();
+        ErrorMsg(wxT("Couldn't add the Stimfit module directory to the Python path"));
+        Py_Finalize();
+        return false;
+    }
+    Py_DECREF(directory);
 #ifdef _STFDEBUG
+    cwd << wxT("import sys\n");
     cwd << wxT("print(sys.path)\n");
     cwd << wxT("import numpy\n");
     cwd << wxT("print(numpy.version.version)\n");
@@ -1661,11 +1668,11 @@ bool wxStfApp::Init_wxPython()
         return false;
     }
 
-#if defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
+#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
     // The native wxEntry owns wxWidgets cleanup. wxPython registers its own
     // atexit hook, which would destroy this wxApp inside Py_Finalize() before
     // wxWidgets has finished CallOnExit() (including its post-OnExit cleanup
-    // in wx 3.3). WinMain finalizes Python after wxEntry has destroyed the
+    // in wx 3.3). Finalize Python only after wxEntry has destroyed the
     // native event handlers that still hold Python callbacks.
     if (PyRun_SimpleString(
             "import atexit as _stf_atexit\n"
@@ -1711,21 +1718,22 @@ void wxStfApp::ImportPython(const wxString& modulelocation)
 
 bool wxStfApp::Exit_wxPython()
 {
+    // Restore the GIL before releasing the extension callbacks.
+    wxPyEndAllowThreads(m_mainTState);
+
     for (std::size_t i = 0; i < extensionLib.size(); ++i) {
         Py_XDECREF((PyObject*)extensionLib[i].pyFunc);
         extensionLib[i].pyFunc = NULL;
     }
     extensionLib.clear();
 
-    wxPyEndAllowThreads(m_mainTState);
-
     if (!Py_IsInitialized()) {
         return true;
     }
 
-#if defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
+#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
     // wxEntry must destroy its Python-backed event handlers while the
-    // interpreter is still alive. WinMain finalizes it after wxEntry returns.
+    // interpreter is still alive. The entry point finalizes it afterwards.
     return true;
 #elif defined(__WXMAC__) && (PY_VERSION_HEX >= 0x030d0000)
     // Workaround for a reproducible crash on interpreter teardown with
@@ -1744,7 +1752,7 @@ bool wxStfApp::Exit_wxPython()
     return true;
 }
 
-#if defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
+#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
 int wxStfApp::FinalizePython()
 {
     return Py_IsInitialized() ? Py_FinalizeEx() : 0;

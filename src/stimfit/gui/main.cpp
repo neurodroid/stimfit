@@ -13,20 +13,32 @@ wxAppConsole *wxCreateApp() {
 
 wxAppInitializer wxTheAppInitializer((wxAppInitializerFunction) wxCreateApp);
 
-#if defined(WITH_PYTHON) && defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
-extern "C" int WINAPI WinMain(wxIN HINSTANCE hInstance,
-                             wxIN_OPT HINSTANCE hPrevInstance,
-                             wxIN wxCmdLineArgType lpCmdLine,
-                             wxIN int nCmdShow)
+#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
+static int ExitAfterWxEntry(int result)
 {
-    wxDISABLE_DEBUG_SUPPORT();
-    const int result = wxEntry(hInstance, hPrevInstance, lpCmdLine, nCmdShow);
     // wxEntry has now destroyed native event handlers and their Python
     // callbacks. Exit_wxPython restored the main thread's GIL before cleanup.
     if (wxStfApp::FinalizePython() < 0 && result == 0)
         return 120;
     return result;
 }
+
+#ifdef __WXMSW__
+extern "C" int WINAPI WinMain(wxIN HINSTANCE hInstance,
+                             wxIN_OPT HINSTANCE hPrevInstance,
+                             wxIN wxCmdLineArgType lpCmdLine,
+                             wxIN int nCmdShow)
+{
+    wxDISABLE_DEBUG_SUPPORT();
+    return ExitAfterWxEntry(wxEntry(hInstance, hPrevInstance, lpCmdLine, nCmdShow));
+}
+#else
+int main(int argc, char **argv)
+{
+    wxDISABLE_DEBUG_SUPPORT();
+    return ExitAfterWxEntry(wxEntry(argc, argv));
+}
+#endif
 #else
 IMPLEMENT_WXWIN_MAIN
 #endif
