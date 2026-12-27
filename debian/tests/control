@@ -5,3 +5,7 @@ Restrictions: superficial
 Tests: stimfit-help
 Depends: @, xvfb, xauth
 Restrictions: superficial
+
+Tests: stimfit-gui
+Depends: @, xvfb, xauth
+Restrictions: allow-stderr

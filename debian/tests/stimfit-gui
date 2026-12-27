@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+# --help exits before wxPython starts. Exercise the installed shell and let
+# wxWidgets close the frame so that errors during shutdown fail the test.
+workdir=$(mktemp -d)
+trap 'rm -rf "$workdir"' EXIT
+export HOME="$workdir" PYTHONPATH="$workdir" PYTHONNOUSERSITE=1
+cd "$workdir"
+cat > stf_init.py <<'PY'
+import wx as _wx
+
+
+def _check_shell():
+    import stimfit_shell_api
+    from pathlib import Path
+
+    frame, = [w for w in _wx.GetTopLevelWindows() if w.IsShown() and w.GetTitle() == "Stimfit"]
+    namespace = stimfit_shell_api.get_shell_namespace()
+    version = namespace["stf"].get_versionstring()
+    if version:
+        Path("ready").write_text(f"{version} / wxPython {_wx.version()}\n")
+    frame.Close()
+
+
+_wx.CallAfter(_check_shell)
+PY
+
+timeout -k 5s 45s xvfb-run -a stimfit
+test -s ready
+cat ready

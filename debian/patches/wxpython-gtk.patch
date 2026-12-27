@@ -1,0 +1,225 @@
+Description: Keep the embedded GTK shell working through the wxWidgets transition
+ Check the wxWidgets series used by wxPython before linking the GUI.
+ Find the installed shell in the multiarch directory and avoid opening
+ a warning window on the first stf import with Python 3.14. With GTK
+ and wxWidgets 3.3 or later let wxEntry destroy Python callbacks before
+ finalizing Python, as on Windows.
+Bug-Debian: https://bugs.debian.org/1159243
+Forwarded: no
+Last-Update: 2026-12-27
+
+--- a/cmake/StimfitDependencies.cmake
++++ b/cmake/StimfitDependencies.cmake
+@@ -661,8 +661,8 @@
+ 
+ # When linking against an embedded-Python-capable build (wxPython), the C++
+ # wxWidgets runtime MUST match the version that wxPython was built against.
+-# wxPython 4.2.x uses wx 3.2.x; wxPython 4.3.x uses wx 3.3.x. If Stimfit links
+-# against a different wx build, the two runtimes coexist in the same
++# wxPython 4.2, 4.3 and 4.4 normally use wx 3.2, 3.3 and 3.4 respectively.
++# If Stimfit links against a different wx build, the two runtimes coexist in the same
+ # process with incompatible ABIs, causing wxPyConvertWrappedPtr to return NULL
+ # ("Pointer is zero" at startup).  Set STF_WX_PREFER_MODULE_FIND=ON together
+ # with wxWidgets_ROOT_DIR and wxWidgets_LIB_DIR pointing to the wxPython wx
+@@ -841,6 +841,25 @@
+         message(FATAL_ERROR "Embedded Python shell requires wxPython to be importable from Python3_EXECUTABLE. ${_stf_wxpy_err}")
+       endif()
+ 
++      # Check the binding's wxWidgets series, independent of the wxPython version.
++      if(DEFINED wxWidgets_VERSION_MAJOR AND DEFINED wxWidgets_VERSION_MINOR)
++        execute_process(
++          COMMAND ${Python3_EXECUTABLE} -c "${_stf_python_bootstrap}import wx; print(wx.version())"
++          OUTPUT_VARIABLE _stf_wxpy_version
++          OUTPUT_STRIP_TRAILING_WHITESPACE
++          COMMAND_ERROR_IS_FATAL ANY
++        )
++        set(_stf_wx_series "${wxWidgets_VERSION_MAJOR}.${wxWidgets_VERSION_MINOR}")
++        if(_stf_wxpy_version MATCHES "wxWidgets ([0-9]+[.][0-9]+)" AND
++           NOT CMAKE_MATCH_1 STREQUAL _stf_wx_series)
++          message(FATAL_ERROR
++            "Stimfit found wxWidgets ${_stf_wx_series}, but ${Python3_EXECUTABLE} reports "
++            "wxPython ${_stf_wxpy_version}. The embedded shell and Stimfit must share "
++            "the same wxWidgets libraries. Select matching wxWidgets development files "
++            "and wxPython, or build without the shell (-DSTF_ENABLE_PYTHON=OFF).")
++        endif()
++      endif()
++
+       execute_process(
+         COMMAND ${Python3_EXECUTABLE} -c "${_stf_python_bootstrap}from wx.py import shell"
+         RESULT_VARIABLE _stf_legacy_shell_status
+--- a/src/stimfit/CMakeLists.txt
++++ b/src/stimfit/CMakeLists.txt
+@@ -41,6 +41,11 @@
+ 
+ if(STF_ENABLE_PYTHON)
+   target_link_libraries(stimfit_core PUBLIC stimfit::python)
++  if(UNIX AND NOT APPLE)
++    # Debian installs the embedded modules under lib/<multiarch>/stimfit.
++    file(RELATIVE_PATH _stf_python_dir "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBDIR}/stimfit")
++    target_compile_definitions(stimfit_core PRIVATE STF_PYTHON_RELATIVE_DIR="${_stf_python_dir}")
++  endif()
+   if(DEFINED STF_NUMPY_INCLUDE AND NOT "${STF_NUMPY_INCLUDE}" STREQUAL "")
+     target_include_directories(stimfit_core PRIVATE ${STF_NUMPY_INCLUDE})
+   endif()
+--- a/src/stimfit/gui/app.cpp
++++ b/src/stimfit/gui/app.cpp
+@@ -1571,13 +1571,20 @@
+ #endif // __WXMAC__
+ 
+ #ifdef __WXGTK__
+-    // Add the cwd to the present path:
+-    wxString app_path = GetExecutableDirectory();
+-    cwd << wxT("import os\n");
+-    cwd << wxT("cwd=\"") << app_path << wxT("/../lib/stimfit\"\n");
+-    cwd << wxT("import sys\n");
+-    cwd << wxT("sys.path.append(cwd)\n");
++    // Keep the installed shell relocatable and respect the configured libdir.
++    const wxString moduleDir = GetExecutableDirectory() + "/" + wxString::FromUTF8(STF_PYTHON_RELATIVE_DIR);
++    PyObject* path = PySys_GetObject("path");
++    PyObject* directory = PyUnicode_FromWideChar(moduleDir.wc_str(), -1);
++    if (!path || !directory || PyList_Append(path, directory) < 0) {
++        Py_XDECREF(directory);
++        PyErr_Print();
++        ErrorMsg(wxT("Couldn't add the Stimfit module directory to the Python path"));
++        Py_Finalize();
++        return false;
++    }
++    Py_DECREF(directory);
+ #ifdef _STFDEBUG
++    cwd << wxT("import sys\n");
+     cwd << wxT("print(sys.path)\n");
+     cwd << wxT("import numpy\n");
+     cwd << wxT("print(numpy.version.version)\n");
+@@ -1639,11 +1646,11 @@
+         return false;
+     }
+ 
+-#if defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
++#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
+     // The native wxEntry owns wxWidgets cleanup. wxPython registers its own
+     // atexit hook, which would destroy this wxApp inside Py_Finalize() before
+     // wxWidgets has finished CallOnExit() (including its post-OnExit cleanup
+-    // in wx 3.3). WinMain finalizes Python after wxEntry has destroyed the
++    // in wx 3.3). Finalize Python only after wxEntry has destroyed the
+     // native event handlers that still hold Python callbacks.
+     if (PyRun_SimpleString(
+             "import atexit as _stf_atexit\n"
+@@ -1689,21 +1696,22 @@
+ 
+ bool wxStfApp::Exit_wxPython()
+ {
++    // Restore the GIL before releasing the extension callbacks.
++    wxPyEndAllowThreads(m_mainTState);
++
+     for (std::size_t i = 0; i < extensionLib.size(); ++i) {
+         Py_XDECREF((PyObject*)extensionLib[i].pyFunc);
+         extensionLib[i].pyFunc = NULL;
+     }
+     extensionLib.clear();
+ 
+-    wxPyEndAllowThreads(m_mainTState);
+-
+     if (!Py_IsInitialized()) {
+         return true;
+     }
+ 
+-#if defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
++#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
+     // wxEntry must destroy its Python-backed event handlers while the
+-    // interpreter is still alive. WinMain finalizes it after wxEntry returns.
++    // interpreter is still alive. The entry point finalizes it afterwards.
+     return true;
+ #elif defined(__WXMAC__) && (PY_VERSION_HEX >= 0x030d0000)
+     // Workaround for a reproducible crash on interpreter teardown with
+@@ -1722,7 +1730,7 @@
+     return true;
+ }
+ 
+-#if defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
++#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
+ int wxStfApp::FinalizePython()
+ {
+     return Py_IsInitialized() ? Py_FinalizeEx() : 0;
+--- a/src/stimfit/gui/app.h
++++ b/src/stimfit/gui/app.h
+@@ -215,6 +215,9 @@
+ #ifdef WITH_PYTHON
+   #include "../sip.h"
+   #include <wxPython/wxpy_api.h>
++  #if (defined(__WXMSW__) || defined(__WXGTK__)) && wxCHECK_VERSION(3, 3, 0)
++    #define STF_FINALIZE_PYTHON_AFTER_WXENTRY
++  #endif
+ #endif
+ // revert to previous behaviour
+ #if defined(__WXMAC__) || defined(__WXGTK__)
+@@ -267,7 +270,7 @@
+      */
+     virtual int OnExit();
+ 
+-#if defined(WITH_PYTHON) && defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
++#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
+     //! Finalize the embedded interpreter after wxEntry has destroyed wxApp.
+     static int FinalizePython();
+ #endif
+--- a/src/stimfit/gui/main.cpp
++++ b/src/stimfit/gui/main.cpp
+@@ -13,20 +13,32 @@
+ 
+ wxAppInitializer wxTheAppInitializer((wxAppInitializerFunction) wxCreateApp);
+ 
+-#if defined(WITH_PYTHON) && defined(__WXMSW__) && wxCHECK_VERSION(3, 3, 0)
+-extern "C" int WINAPI WinMain(wxIN HINSTANCE hInstance,
+-                             wxIN_OPT HINSTANCE hPrevInstance,
+-                             wxIN wxCmdLineArgType lpCmdLine,
+-                             wxIN int nCmdShow)
++#ifdef STF_FINALIZE_PYTHON_AFTER_WXENTRY
++static int ExitAfterWxEntry(int result)
+ {
+-    wxDISABLE_DEBUG_SUPPORT();
+-    const int result = wxEntry(hInstance, hPrevInstance, lpCmdLine, nCmdShow);
+     // wxEntry has now destroyed native event handlers and their Python
+     // callbacks. Exit_wxPython restored the main thread's GIL before cleanup.
+     if (wxStfApp::FinalizePython() < 0 && result == 0)
+         return 120;
+     return result;
+ }
++
++#ifdef __WXMSW__
++extern "C" int WINAPI WinMain(wxIN HINSTANCE hInstance,
++                             wxIN_OPT HINSTANCE hPrevInstance,
++                             wxIN wxCmdLineArgType lpCmdLine,
++                             wxIN int nCmdShow)
++{
++    wxDISABLE_DEBUG_SUPPORT();
++    return ExitAfterWxEntry(wxEntry(hInstance, hPrevInstance, lpCmdLine, nCmdShow));
++}
++#else
++int main(int argc, char **argv)
++{
++    wxDISABLE_DEBUG_SUPPORT();
++    return ExitAfterWxEntry(wxEntry(argc, argv));
++}
++#endif
+ #else
+ IMPLEMENT_WXWIN_MAIN
+ #endif
+--- a/src/stimfit/py/pystf.i
++++ b/src/stimfit/py/pystf.i
+@@ -475,7 +475,7 @@
+             slashes (\"\\\\\\\\\") between directories to avoid con-
+             version to special characters such as \"\\\\t\" or \"\\\\n\".
+             Example usage in Windows:
+-            file_open(\"C:\\\\\\data\\\\\\datafile.dat\")
++            file_open(\"C:\\\\\\\\data\\\\\\\\datafile.dat\")
+             Example usage in Linux:
+             file_open(\"/home/cs/data/datafile.dat\")
+             This is surprisingly slow when called from python. 
+@@ -497,7 +497,7 @@
+             slashes (\"\\\\\\\\\") between directories to avoid con-
+             version to special characters such as \"\\\\t\" or \"\\\\n\".
+             Example usage in Windows:
+-            file_save(\"C:\\\\\\data\\\\\\datafile.dat\")
++            file_save(\"C:\\\\\\\\data\\\\\\\\datafile.dat\")
+             Example usage in Linux:
+             file_save(\"/home/cs/data/datafile.dat\")
+             This is surprisingly slow when called from python. 

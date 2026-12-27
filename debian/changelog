@@ -1,3 +1,12 @@
+stimfit (0.17.4-4) UNRELEASED; urgency=medium
+
+  * Find the embedded Python shell in the multiarch library directory.
+  * Check that wxPython and Stimfit use the same wxWidgets series and
+    fix GTK shutdown with wxWidgets 3.3 and later. See #1159243.
+  * Test the installed GUI, embedded shell and shutdown under Xvfb.
+
+ -- Christoph Schmidt-Hieber <christsc@gmx.de>  Sun, 27 Dec 2026 03:21:00 +0000
+
 stimfit (0.17.4-3) unstable; urgency=medium
 
   * Backport the upstream fix for big-endian systems. Use BioSig for ABF
