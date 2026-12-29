@@ -150,6 +150,15 @@ if(NOT STF_BUILD_MODULE)
     # not create a dependency. Target-only builds must still produce _stf and
     # the SWIG-generated stf.py before the application can be installed.
     add_dependencies(stimfit pystf)
+
+    # Both stimfit and _stf link these archives. If the executable exports
+    # their globals (as on s390x), both copies initialize and destroy the
+    # same objects, including wx event tables and class registration data.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT BUILD_SHARED_LIBS)
+      foreach(_stf_lib IN ITEMS stimfit_core stfnum stfio stfio_containers)
+        target_link_options(stimfit PRIVATE "LINKER:--exclude-libs,$<TARGET_FILE_NAME:${_stf_lib}>")
+      endforeach()
+    endif()
   endif()
 
   if(APPLE AND STF_MACOS_APP_BUNDLE)
