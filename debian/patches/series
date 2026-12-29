@@ -3,3 +3,4 @@ abf-system-biosig.patch
 atf-pointer-difference.patch
 big-endian-io.patch
 wxpython-gtk.patch
+private-stimfit-archives.patch
