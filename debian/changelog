@@ -1,10 +1,10 @@
-stimfit (0.17.4-5) UNRELEASED; urgency=medium
+stimfit (0.17.4-5) unstable; urgency=medium
 
   * Fix the GUI shutdown crash on s390x after loading the embedded Python
     module. Keep statically linked Stimfit symbols private so the executable
     and _stf.so do not destroy the same wxWidgets event tables twice.
 
- -- Christoph Schmidt-Hieber <christsc@gmx.de>  Tue, 29 Dec 2026 13:19:47 +0000
+ -- Christoph Schmidt-Hieber <christsc@gmx.de>  Tue, 29 Dec 2026 13:34:20 +0000
 
 stimfit (0.17.4-4) unstable; urgency=medium
 
